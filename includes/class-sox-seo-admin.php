@@ -1108,6 +1108,12 @@ class Sox_SEO_Admin {
 					<p><label for="sox-seo-field-description"><?php esc_html_e( 'Meta description', 'sox-seo' ); ?></label><br />
 					<textarea id="sox-seo-field-description" name="sox_seo[description]" rows="3"><?php echo esc_textarea( Sox_SEO_Meta::get_term( $term->term_id, 'description' ) ); ?></textarea></p>
 					<p><label><input type="checkbox" name="sox_seo[noindex]" value="1" <?php checked( Sox_SEO_Meta::get_term( $term->term_id, 'noindex' ), '1' ); ?> /> <?php esc_html_e( 'Hide this archive from search engines (noindex)', 'sox-seo' ); ?></label></p>
+					<p><label for="sox-seo-field-heading"><?php esc_html_e( 'Heading on the page', 'sox-seo' ); ?></label><br />
+					<input type="text" id="sox-seo-field-heading" name="sox_seo[heading]" value="<?php echo esc_attr( Sox_SEO_Meta::get_term( $term->term_id, 'heading' ) ); ?>" /><br />
+					<span class="description"><?php esc_html_e( 'Shown at the top of this page in place of the name. Menus keep the short name.', 'sox-seo' ); ?></span></p>
+					<p><label for="sox-seo-field-bottom"><?php esc_html_e( 'Text below the list', 'sox-seo' ); ?></label><br />
+					<textarea id="sox-seo-field-bottom" name="sox_seo[bottom]" rows="8"><?php echo esc_textarea( Sox_SEO_Meta::get_term( $term->term_id, 'bottom' ) ); ?></textarea><br />
+					<span class="description"><?php esc_html_e( 'Buying advice, comparisons and common questions, shown under the products on the first page. HTML is allowed.', 'sox-seo' ); ?></span></p>
 					<input type="hidden" id="sox-seo-field-focus_keyword" name="sox_seo[focus_keyword]" value="<?php echo esc_attr( Sox_SEO_Meta::get_term( $term->term_id, 'focus_keyword' ) ); ?>" />
 					<?php foreach ( Sox_SEO_Lang::languages() as $lang => $language ) : ?>
 					<fieldset class="sox-seo-lang" data-lang="<?php echo esc_attr( $lang ); ?>" data-kind="term" data-id="<?php echo esc_attr( (string) $term->term_id ); ?>">
@@ -1164,6 +1170,9 @@ class Sox_SEO_Admin {
 		}
 		Sox_SEO_Meta::set_term( $term_id, 'description', isset( $input['description'] ) ? sanitize_textarea_field( $input['description'] ) : '' );
 		Sox_SEO_Meta::set_term( $term_id, 'noindex', empty( $input['noindex'] ) ? '' : '1' );
+		Sox_SEO_Meta::set_term( $term_id, 'heading', isset( $input['heading'] ) ? sanitize_text_field( $input['heading'] ) : '' );
+		$bottom = isset( $input['bottom'] ) ? (string) $input['bottom'] : '';
+		Sox_SEO_Meta::set_term( $term_id, 'bottom', current_user_can( 'unfiltered_html' ) ? $bottom : wp_kses_post( $bottom ) );
 		self::save_lang_fields( 'term', $term_id, $input );
 	}
 

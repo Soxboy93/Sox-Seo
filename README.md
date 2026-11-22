@@ -17,6 +17,7 @@ It covers the feature set people install Rank Math, Yoast SEO, All in One SEO an
 | **Google Search Console** | Connect once and Claude is given the real searches each page appears for when it writes titles and audits content. A Search Performance screen lists pages that are close to ranking higher. |
 | **Second-language SEO** | On TranslatePress sites, every page and category gets an extra SEO title and description per language, written by Claude as a native speaker would search, plus a sitemap of the translated URLs. |
 | **Category introductions** | Claude writes a short buying guide for each category from the items in it. Preview on the category screen, or fill all empty categories in bulk. |
+| **Category pages** | Each category can have its own page heading (menus keep the short name) and a text below the products for buying advice, comparisons and common questions. |
 | **Focus keyword review** | Claude replaces over-long or missing focus keywords with the short phrase people search for, and adjusts titles and descriptions only where they do not carry it. Previous values are kept. |
 | **Smart 404 fixes** | Claude matches logged 404 addresses to the live page that truly replaces each one and proposes the redirects; junk and bot probes are left alone. |
 | **Autopilot** | Hourly background job that works through everything still missing SEO data, capped by a daily limit so API spend stays predictable. |
