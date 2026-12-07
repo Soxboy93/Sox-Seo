@@ -110,6 +110,15 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 small.up{color:var(--coral)}small.down{color:var(--ok)}
 .note.info{background:color-mix(in srgb,var(--aqua) 14%,var(--paper));border-color:color-mix(in srgb,var(--aqua) 45%,transparent)}
 .orow{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line)}.orow small{display:block;color:var(--mute)}.orow button{flex:none}
+h3{font:800 18px Archivo,Inter,sans-serif;margin:0 0 8px}
+button.pri:disabled{opacity:.5}.btn.pri{background:var(--coral);border-color:var(--coral);color:#fff}
+.shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px;margin-top:6px}
+.shots figure{margin:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--soft);display:grid}
+.shots img{width:100%;aspect-ratio:3/4;object-fit:cover;display:block}.shots figcaption{padding:6px 8px 0;font-weight:600;font-size:14px}.shots small{display:block;font-weight:400;color:var(--mute)}
+.shots .sx{margin:6px 8px 8px;min-height:36px;padding:4px 10px;font-weight:500;justify-content:center}
+.crop{padding:0;border-radius:6px;overflow:hidden;min-height:0;display:block;max-width:300px}.crop img{display:block;width:100%;height:auto}
+.ssku{width:6.5em}.sst small{display:block;color:var(--mute);white-space:normal;margin-top:3px}
+.shot{position:relative;max-height:70vh;overflow:auto}.shot img{display:block;width:100%}.shot i{position:absolute;left:0;right:0;height:5%;transform:translateY(-50%);border-block:2px solid var(--coral);background:color-mix(in srgb,var(--coral) 14%,transparent);pointer-events:none}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -196,9 +205,28 @@ small.up{color:var(--coral)}small.down{color:var(--ok)}
   </section>
 
   <section id="v-stock" hidden>
-    <div class="tools"><h2 class="grow">My stock</h2><span class="muted" id="stTot"></span></div>
+    <div class="tools"><h2 class="grow">My stock</h2><span class="muted" id="stTot"></span><a class="btn pri" href="#scan">Scan handwritten count</a></div>
     <div class="tools"><input class="grow" id="sq" type="search" placeholder="Search item # or description" aria-label="Search stock"></div>
     <div class="sheet"><table class="stack"><thead><tr><th>Item #</th><th>Description</th><th>Category</th><th class="n">In stock (pcs)</th><th class="n">Value at cost</th></tr></thead><tbody id="kT"></tbody></table></div>
+  </section>
+
+  <section id="v-scan" hidden>
+    <div class="tools"><h2 class="grow">Scan a handwritten stock count</h2><a class="btn" href="#stock">Back to my stock</a></div>
+    <div class="note" id="scNo" hidden><p>The scanner needs Claude to read the photos, and it is not available in this view. Open the page on claude.ai while signed in.</p></div>
+    <div class="card"><h3>1 · Photograph every page</h3>
+      <p class="muted">One page per photo, laid flat, in good light, with the page filling the picture. On the paper, write one item per line: the item number, then the quantity in pieces.</p>
+      <div class="tools"><button id="scCamB" class="pri" type="button">Take a photo</button><button id="scPickB" type="button">Choose photos</button>
+        <input type="file" id="scCam" accept="image/*" capture="environment" hidden><input type="file" id="scPick" accept="image/*" multiple hidden>
+        <button id="scRead" class="w" type="button" disabled>Read pages</button><button id="scStop" class="w" type="button" hidden>Stop</button></div>
+      <div class="shots" id="scShots"></div><p class="muted" id="scProg" role="status" style="margin:10px 0 0"></p></div>
+    <div class="card" id="scRev" hidden style="margin-top:18px"><h3>2 · Check the sheet against your pages</h3>
+      <p class="muted">Every page is read twice and the two readings are compared. A line is marked <b>Check</b> when the readings differ, the handwriting is unclear, or the item number is not in your price lists. Tap a line’s picture to see it on the photo.</p>
+      <p id="scSum" style="margin:0 0 12px"></p>
+      <div class="tools"><span class="seg"><label><input type="checkbox" id="scOnly"> Only lines to check</label></span><button id="scAdd" class="w" type="button">Add a line</button><button id="scCopy" class="w" type="button">Copy sheet</button><button id="scCsv" class="w" type="button">Download sheet</button><button id="scClear" class="w" type="button">Start over</button></div>
+      <div class="sheet"><table class="stack"><thead><tr><th>Page</th><th>On the paper</th><th>Item #</th><th>Description</th><th class="n">Quantity</th><th>Reading</th><th></th></tr></thead><tbody id="scB"></tbody></table></div>
+      <h3 style="margin-top:20px">3 · Save to my stock</h3>
+      <div class="tools"><span class="seg"><label><input type="checkbox" id="scRep"> Replace all my stock with this count (otherwise only these items change)</label></span></div>
+      <div class="tools"><button id="scGo" class="pri w" type="button" disabled>Save to my stock</button><span class="muted" id="scGoMsg"></span></div></div>
   </section>
 
   <section id="v-import" hidden>
@@ -296,8 +324,8 @@ function pill(){const el=$('#pill');const busy=pending>0||Object.values(Q).some(
 const overlay=(p,d)=>{const x=Q[p];return x&&x.p?merge(clone(d),x.p):clone(d)};
 
 /* ---------- views ---------- */
-function route(){const v=(location.hash||'#order').slice(1);ui.view=['order','seasons','prices','stock','import'].includes(v)?v:'order';
-  $$('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===ui.view));
+function route(){const v=(location.hash||'#order').slice(1);ui.view=['order','seasons','prices','stock','import','scan'].includes(v)?v:'order';
+  $$('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===(ui.view==='scan'?'stock':ui.view)));
   $$('main section').forEach(s=>s.hidden=s.id!=='v-'+ui.view);$('#hero').hidden=ui.view!=='order';render()}
 addEventListener('hashchange',route);
 const go=(v,set)=>{if(set)set();if(location.hash==='#'+v)route();else location.hash=v};
@@ -307,7 +335,7 @@ function pickSeasons(){const L=sorted();if(!season(ui.t))ui.t=(L.find(s=>s.statu
 const opts=(sel,list,v,empty,lab=s=>s.name)=>{sel.innerHTML=(empty?`<option value="">${h(empty)}</option>`:'')+list.map(s=>`<option value="${h(s.id)}"${s.id===v?' selected':''}>${h(lab(s))}</option>`).join('')};
 
 function render(){setFmt();legacy();
-  if(ui.view==='order')renderOrder();else if(ui.view==='seasons')renderSeasons();else if(ui.view==='prices')renderPrices();else if(ui.view==='stock')renderStock();else renderImport()}
+  if(ui.view==='order')renderOrder();else if(ui.view==='seasons')renderSeasons();else if(ui.view==='prices')renderPrices();else if(ui.view==='stock')renderStock();else if(ui.view==='scan')renderScan();else renderImport()}
 const busyIn=sel=>{const a=document.activeElement;return a&&a.tagName==='INPUT'&&a.closest(sel)};
 const dirty={};$('main').addEventListener('focusout',()=>setTimeout(()=>{for(const k in dirty)if(dirty[k]&&!busyIn('#'+k)){dirty[k]=0;render()}},0));
 
@@ -717,6 +745,102 @@ function ordersDlg(s){if(!s)return;const T=totals(s),oas=Object.entries(s.oas||{
     if(await ask(`Delete ${lab} from ${s.name}?`,`Its ${fn(Object.keys(o.lines||{}).length)} lines are taken out of the season’s order. Other orders in the season stay.`,'Delete')){const d=dropOrder(s,k);if(d){await saveSeason(s,d);toast(`${lab} deleted from ${s.name}.`)}}
     ordersDlg(season(s.id))}}
 
+/* ---------- scan a handwritten stock count ---------- */
+const SC={shots:[],rows:LS.get('scan',[]),busy:false,ctl:null,only:false,n:0};
+let sampler,sLim=null;
+const scSave=()=>LS.set('scan',SC.rows.map(({_c,...r})=>r));
+const knownSkus=()=>{const m=new Set(Object.keys(S.stock.qty));for(const p of Object.values(S.pls))for(const k in p.items||{})m.add(k);for(const s of S.seasons)for(const k in s.lines||{})m.add(k);return m};
+const scName=k=>anyItem(k)?.name||S.seasons.find(x=>x.names?.[k])?.names[k]||'';
+const scPrompt=(nCuts,known)=>`You are reading a photographed, handwritten warehouse stock count for Intex products. Accuracy matters more than anything: the result goes straight into stock records.
+${nCuts?`Image 1 is the whole page. Images 2 to ${nCuts+1} are enlarged, overlapping strips of the SAME page from top to bottom: use them to read the digits, and image 1 to keep the lines in order. A line that shows in two strips is still ONE line.`:'The image is one page.'}
+Each line has an item number (SKU) and the quantity counted. Item numbers are normally 5 digits (for example 59258 or 28106) and may be followed by letters such as NP, ND or EU: return the digits only. Digits may be written as Western (0-9) or Arabic-Indic (٠-٩) numerals: always return Western digits. The page may be a table, several columns, or loose lines. Headings, dates, names, page numbers and totals are not lines.
+Rules:
+- Return every line that has an item number, top to bottom (column by column if there are columns), exactly once. Never skip a line and never invent one.
+- Read each digit as it is written. If any digit of the item number or the quantity could be read two ways, set "sure" to false and put the other possible reading in "note".
+- "qty" is the total number of pieces, a whole number. If it is written as a sum (12+6), return the total (18) and say so in "note". Ignore crossed-out numbers and use the correction. If no quantity is written, use null and set "sure" to false.
+- "y" is the vertical position of the line in image 1, from 0 (top edge) to 1 (bottom edge).
+${known?`These are the valid item numbers. Almost every line should be one of them, so use the list to settle a digit that is hard to read. If what is written is clearly a different number, return what is written and set "sure" to false:\n${known}\n`:''}Reply with only this JSON and no other text:
+{"rows":[{"sku":"59258","qty":24,"y":0.12,"sure":true,"note":""}]}`;
+const AR='٠١٢٣٤٥٦٧٨٩';
+const scClean=v=>(Array.isArray(v?.rows)?v.rows:Array.isArray(v)?v:[]).map(r=>{const sku=normSku(String(r?.sku??'').replace(/[٠-٩]/g,d=>AR.indexOf(d)).replace(/[^0-9A-Za-z-]/g,'')).replace(/[A-Za-z-]+$/,''),q=r?.qty==null||r.qty===''?null:Math.round(num(r.qty));
+  return{sku,qty:q!=null&&q>=0?q:null,y:Math.min(1,Math.max(0,+r?.y||0)),sure:r?.sure!==false,note:String(r?.note||'').slice(0,160)}}).filter(r=>/\d/.test(r.sku));
+/* line up two independent readings of one page: same item numbers in the same order pair up; what is left pairs by position */
+function scAlign(A,B){const n=A.length,m=B.length,D=Array.from({length:n+1},()=>new Int16Array(m+1));
+  for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)D[i][j]=A[i].sku===B[j].sku?D[i+1][j+1]+1:Math.max(D[i+1][j],D[i][j+1]);
+  const out=[];let i=0,j=0,ga=[],gb=[];
+  const gap=()=>{if(ga.length===gb.length)ga.forEach((a,k)=>out.push([a,gb[k]]));
+    else{const used=new Set();for(const a of ga){let best=null,bd=.035;gb.forEach((b,k)=>{const d=Math.abs(a.y-b.y);if(!used.has(k)&&d<bd){bd=d;best=k}});if(best!=null){used.add(best);out.push([a,gb[best]])}else out.push([a,null])}
+      gb.forEach((b,k)=>{if(!used.has(k))out.push([null,b])})}ga=[];gb=[]};
+  while(i<n&&j<m){if(A[i].sku===B[j].sku){gap();out.push([A[i++],B[j++]])}else if(D[i+1][j]>=D[i][j+1])ga.push(A[i++]);else gb.push(B[j++])}
+  while(i<n)ga.push(A[i++]);while(j<m)gb.push(B[j++]);gap();return out.sort((p,q)=>((p[0]||p[1]).y)-((q[0]||q[1]).y))}
+function scMerge(A,B,shot,page,single){const K=knownSkus(),pairs=single?(A||B).map(a=>[a,null]):scAlign(A,B);
+  return pairs.map(([a,b])=>{const r={id:'r'+(++SC.n)+Date.now().toString(36),shot:shot.id,p:page,why:[],ok:false},x=a||b;r.sku=x.sku;r.qty=x.qty;r.y=x.y;
+    if(a&&b){if(a.sku!==b.sku){const ka=K.has(a.sku),kb=K.has(b.sku);r.sku=kb&&!ka?b.sku:a.sku;r.why.push(`The two readings differ on the item number: ${a.sku} or ${b.sku}`)}
+      if(a.qty!==b.qty){r.qty=a.qty??b.qty;r.why.push(`The two readings differ on the quantity: ${a.qty??'none'} or ${b.qty??'none'}`)}
+      if(!a.sure||!b.sure)r.why.push('Handwriting is unclear'+([a.note,b.note].filter(Boolean)[0]?': '+[a.note,b.note].filter(Boolean)[0]:''));
+      else{const nt=[a.note,b.note].filter(Boolean)[0];if(nt)r.note=nt}}
+    else if(single){r.why.push('Read once only: the second reading failed');if(!x.sure)r.why.push('Handwriting is unclear'+(x.note?': '+x.note:''))}
+    else r.why.push('Only one of the two readings found this line'+(x.note?': '+x.note:''));
+    return r})}
+const scBad=r=>!/\d/.test(r.sku||'')?'Item number is missing':r.qty==null||!(r.qty>=0)||r.qty!==Math.round(r.qty)?'Quantity is missing':'';
+const scNear=(sku,K)=>{const o=[];for(const k of K){if(k.length!==sku.length)continue;let d=0;for(let i=0;i<k.length&&d<2;i++)if(k[i]!==sku[i])d++;if(d===1)o.push(k)}return o.slice(0,3)};
+function scIssues(r,K){const bad=scBad(r),o=[];if(bad)o.push(bad);if(!r.ok){o.push(...r.why);if(!bad&&!K.has(r.sku))o.push('Item number is not in any price list')}return o}
+const scTodo=()=>{const K=knownSkus();return SC.rows.filter(r=>scIssues(r,K).length)};
+function scCrop(r){if(r._c!==undefined)return r._c;const s=SC.shots.find(x=>x.id===r.shot);if(!s)return r._c='';
+  const bh=Math.max(90,s.h*.11),sy=Math.min(Math.max(0,r.y*s.h-bh/2),s.h-bh),c=document.createElement('canvas'),k=Math.min(1,560/s.w);c.width=Math.round(s.w*k);c.height=Math.round(bh*k);
+  c.getContext('2d').drawImage(s.bmp,0,sy,s.w,bh,0,0,c.width,c.height);return r._c=c.toDataURL('image/jpeg',.8)}
+function scStatus(r,K){const is=scIssues(r,K),near=!r.ok&&/\d/.test(r.sku||'')&&!K.has(r.sku)?scNear(r.sku,K):[];
+  return is.length?`<span class="st sent">Check</span><small>${is.map(h).join(' · ')}</small><div class="acts" style="justify-content:flex-start;margin-top:6px">${near.map(k=>`<button type="button" data-use="${h(k)}">Use ${h(k)}</button>`).join('')}${scBad(r)?'':'<button type="button" data-ok="1">Looks right</button>'}</div>`
+    :`<span class="st received">${r.ok?'Checked':'Both readings agree'}</span>${r.note?`<small>${h(r.note)}</small>`:''}${!K.has(r.sku)?'<small>Not in any price list (kept anyway)</small>':''}`}
+function scSummary(){const K=knownSkus(),todo=SC.rows.filter(r=>scIssues(r,K).length).length,by={};for(const r of SC.rows)if(!scBad(r))by[r.sku]=(by[r.sku]||0)+1;const dup=Object.values(by).filter(n=>n>1).length;
+  $('#scSum').innerHTML=`<b>${fn(SC.rows.length)}</b> lines · <b>${fn(SC.rows.reduce((a,r)=>a+(r.qty||0),0))}</b> pcs · ${todo?`<span class="warn">${fn(todo)} to check</span>`:'<b style="color:var(--ok)">all checked</b>'}${dup?` · ${dup} item${dup>1?'s':''} written more than once: their quantities are added together`:''}`;
+  $('#scGo').disabled=!SC.rows.length||todo>0||!canWrite;$('#scGoMsg').textContent=!SC.rows.length?'':todo?`Check the ${fn(todo)} marked line${todo>1?'s':''} first. Nothing is saved until every line is confirmed.`:`Ready: ${fn(Object.keys(by).length)} items will be saved to My stock.`}
+function renderScan(){const can=!!sampler&&!!sLim?.images;$('#scNo').hidden=sampler===undefined||can;$('#scCamB').disabled=$('#scPickB').disabled=!can||SC.busy;
+  $('#scShots').innerHTML=SC.shots.map((s,i)=>`<figure data-id="${h(s.id)}"><img src="${s.thumb}" alt="Page ${i+1}"><figcaption>Page ${i+1}<small>${h(s.state==='done'?`${s.n} lines read`:s.state==='reading'?'Reading…':s.state==='error'?s.msg:'Not read yet')}</small></figcaption>${SC.busy?'':'<button type="button" class="sx" aria-label="Remove page '+(i+1)+'">Remove</button>'}</figure>`).join('');
+  const nw=SC.shots.filter(s=>s.state!=='done').length;$('#scRead').disabled=!can||SC.busy||!nw;$('#scRead').textContent=nw>1?`Read ${nw} pages`:nw?'Read 1 page':'Read pages';$('#scStop').hidden=!SC.busy;
+  $('#scRev').hidden=!SC.rows.length;if(!SC.rows.length)return;scSummary();if(busyIn('#scB')){dirty.scB=1;return}
+  const K=knownSkus(),rows=SC.only?SC.rows.filter(r=>scIssues(r,K).length):SC.rows;
+  $('#scB').innerHTML=rows.map(r=>{const c=scCrop(r);return`<tr data-id="${h(r.id)}"><td>${r.p?`Page ${r.p}`:'Added'}</td><td>${c?`<button type="button" class="crop" aria-label="Show this line on the photo"><img src="${c}" alt=""></button>`:'<span class="muted">—</span>'}</td>
+    <td><input class="ssku" inputmode="numeric" aria-label="Item number" value="${h(r.sku)}"></td><td class="snm">${h(scName(r.sku))}</td><td class="n"><input class="qty sqty" inputmode="numeric" aria-label="Quantity" value="${r.qty??''}"></td>
+    <td class="sst">${scStatus(r,K)}</td><td><div class="acts"><button type="button" class="w" data-del="1" aria-label="Delete this line">Delete</button></div></td></tr>`}).join('')||'<tr><td colspan="7" class="empty">Nothing left to check.</td></tr>'}
+const scRowOf=el=>SC.rows.find(r=>r.id===el.closest('tr')?.dataset.id);
+const scTouch=tr=>{const r=SC.rows.find(x=>x.id===tr.dataset.id),K=knownSkus();tr.querySelector('.sst').innerHTML=scStatus(r,K);tr.querySelector('.snm').textContent=scName(r.sku);scSave();scSummary()};
+$('#scB').addEventListener('input',e=>{const r=scRowOf(e.target);if(!r)return;e.target.value=e.target.value.replace(/[٠-٩]/g,d=>AR.indexOf(d)).replace(/[^0-9]/g,'');
+  if(e.target.classList.contains('ssku'))r.sku=e.target.value;else r.qty=e.target.value===''?null:+e.target.value;r.ok=true;scTouch(e.target.closest('tr'))});
+$('#scB').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const r=scRowOf(b),tr=b.closest('tr');if(!r)return;
+  if(b.dataset.ok){r.ok=true;scTouch(tr);if(SC.only)renderScan()}
+  else if(b.dataset.use){r.sku=b.dataset.use;r.ok=true;tr.querySelector('.ssku').value=r.sku;scTouch(tr)}
+  else if(b.dataset.del){SC.rows=SC.rows.filter(x=>x!==r);scSave();renderScan()}
+  else if(b.classList.contains('crop')){const s=SC.shots.find(x=>x.id===r.shot);if(s)form(`Page ${r.p}: item ${r.sku||'?'}`,`<div class="shot"><img src="${s.full}" alt="Photo of page ${r.p}"><i style="top:${(r.y*100).toFixed(1)}%"></i></div>`,'Close');setTimeout(()=>$('#dform .shot i')?.scrollIntoView({block:'center'}),60)}});
+$('#scOnly').addEventListener('change',e=>{SC.only=e.target.checked;renderScan()});
+$('#scAdd').addEventListener('click',()=>{SC.rows.push({id:'r'+(++SC.n)+Date.now().toString(36),shot:'',p:0,sku:'',qty:null,y:0,why:[],ok:true});scSave();SC.only=false;$('#scOnly').checked=false;renderScan();$('#scB tr:last-child .ssku')?.focus()});
+$('#scClear').addEventListener('click',async()=>{if(!await ask('Start the scan over?','The photos and the sheet read from them are cleared. Your saved stock is not touched.','Start over'))return;SC.rows=[];SC.shots=[];scSave();renderScan()});
+const scSheet=()=>[['ITEM#','DESCRIPTION','QTY','PAGE'],...SC.rows.map(r=>[r.sku,scName(r.sku),r.qty??'',r.p||''])];
+$('#scCopy').addEventListener('click',()=>{const t=scSheet().map(r=>r.join('\t')).join('\n');Promise.resolve().then(()=>navigator.clipboard.writeText(t)).then(()=>toast('Sheet copied — paste it into Excel.')).catch(()=>showText('Copy this sheet',t))});
+$('#scCsv').addEventListener('click',async()=>{if(!dl)return toast('Download is not available here — use Copy sheet instead.');const q=v=>`"${String(v).replace(/"/g,'""')}"`;
+  try{await dl.save({filename:`stock-count-${new Date().toISOString().slice(0,10)}.csv`,data:'﻿'+scSheet().map(r=>r.map(q).join(',')).join('\r\n')})}catch(e){if(e?.code!=='declined')toast('Download is not available here — use Copy sheet instead.')}});
+async function scAddFiles(fl){for(const f of fl){let bmp=null;try{bmp=await createImageBitmap(f,{imageOrientation:'from-image'})}catch{try{bmp=await createImageBitmap(f)}catch{}}
+    if(!bmp){toast(`${f.name||'That photo'} could not be opened as a picture.`);continue}
+    const pic=mw=>{const k=Math.min(1,mw/bmp.width),c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.82)};
+    SC.shots.push({id:'p'+(++SC.n)+Date.now().toString(36),bmp,w:bmp.width,h:bmp.height,thumb:pic(260),full:pic(1400),state:'new',n:0,msg:''})}renderScan()}
+for(const id of['scCam','scPick']){$('#'+id+'B').addEventListener('click',()=>$('#'+id).click());$('#'+id).addEventListener('change',e=>{const fl=[...e.target.files];e.target.value='';scAddFiles(fl)})}
+$('#scShots').addEventListener('click',e=>{const b=e.target.closest('.sx');if(!b)return;const id=b.closest('figure').dataset.id;SC.shots=SC.shots.filter(s=>s.id!==id);const had=SC.rows.length;SC.rows=SC.rows.filter(r=>r.shot!==id);if(had!==SC.rows.length)scSave();renderScan()});
+const scBlob=(s,y0,y1,mw)=>new Promise(res=>{const sh=(y1-y0)*s.h,k=Math.min(1,mw/s.w),c=document.createElement('canvas');c.width=Math.round(s.w*k);c.height=Math.round(sh*k);c.getContext('2d').drawImage(s.bmp,0,y0*s.h,s.w,sh,0,0,c.width,c.height);c.toBlob(res,'image/jpeg',.9)});
+const SCERR={not_granted:'Claude was not allowed to read the photos, so nothing was scanned. Reload the page and allow it to use the scanner.',rate_limited:'Claude is busy or your usage limit is reached. Wait a little, then press Read again.',session_expired:'You are signed out. Sign in to Claude again, then press Read.',image_rejected:'That photo could not be used. Take it again.',refused:'Claude could not read this photo. Take it again, closer and in better light.',invalid_json:'The reading came back garbled. Press Read to try this page again.',cancelled:'Stopped.'};
+async function scRead(){if(SC.busy||!sampler)return;SC.busy=true;SC.ctl=new AbortController();const todo=SC.shots.filter(s=>s.state!=='done'),mc=sLim?.images?.maxCount||1,cuts=mc>=4?[[0,.4],[.3,.7],[.6,1]]:mc>=3?[[0,.55],[.45,1]]:[];let stop=false;
+  for(const s of todo){if(stop)break;const page=SC.shots.indexOf(s)+1;s.state='reading';renderScan();$('#scProg').textContent=`Reading page ${page} of ${SC.shots.length} twice and comparing the two readings… this can take a minute per page.`;
+    try{const imgs=[await scBlob(s,0,1,1600)];for(const[a,b]of cuts)imgs.push(await scBlob(s,a,b,1600));const known=[...knownSkus()].filter(k=>/^\d{4,6}$/.test(k)).sort().join(' ');
+      const opt=x=>({images:imgs,signal:SC.ctl.signal,cache:false,...x});
+      const[ra,rb]=await Promise.allSettled([sampler.json(scPrompt(cuts.length,''),opt({})),sampler.json(scPrompt(cuts.length,known),opt({modelTier:'complex'}))]);
+      const A=ra.status==='fulfilled'?scClean(ra.value):null,B=rb.status==='fulfilled'?scClean(rb.value):null;if(!A&&!B)throw ra.reason;
+      SC.rows=SC.rows.filter(r=>r.shot!==s.id);const rows=scMerge(A,B,s,page,!A||!B);SC.rows.push(...rows);s.state='done';s.n=rows.length;if(!rows.length){s.state='error';s.msg='No item numbers found on this page'}scSave()}
+    catch(e){const c=e?.code;s.state='error';s.msg=SCERR[c]||'Could not read this page. Press Read to try again.';if(['cancelled','not_granted','rate_limited','session_expired','sampling_disabled','not_declared','images_unavailable'].includes(c))stop=true}}
+  SC.busy=false;SC.ctl=null;const bad=SC.shots.filter(s=>s.state==='error');$('#scProg').textContent=bad.length?bad[0].msg:SC.rows.length?'Done. Check the sheet below against your pages.':'';renderScan();if(SC.rows.length&&!bad.length)$('#scRev').scrollIntoView({behavior:'smooth',block:'start'})}
+$('#scRead').addEventListener('click',scRead);$('#scStop').addEventListener('click',()=>SC.ctl?.abort());
+$('#scGo').addEventListener('click',async()=>{if(scTodo().length||!SC.rows.length)return;const rep=$('#scRep').checked,add={};for(const r of SC.rows)add[r.sku]=(add[r.sku]||0)+r.qty;const n=Object.keys(add).length;
+  if(!await ask(rep?'Replace all my stock with this count?':`Save ${fn(n)} items to my stock?`,rep?`Every item not on these pages is set to zero. ${fn(n)} items, ${fn(Object.values(add).reduce((a,b)=>a+b,0))} pcs.`:`${fn(Object.values(add).reduce((a,b)=>a+b,0))} pcs. Items not on these pages keep the stock they have now.`,'Save'))return;
+  const d={...clone(S.stock),qty:{...(rep?{}:clone(S.stock.qty)),...add}};S.stock=d;await replace('app/stock',d);SC.rows=[];SC.shots=[];scSave();go('stock');toast(`Stock saved for ${fn(n)} items from your scan.`)});
+
 /* ---------- dialogs ---------- */
 const DEL={};
 function form(title,body,okTxt,delTxt){return new Promise(res=>{const d=$('#dlg'),f=$('#dform');f.onclick=null;
@@ -730,6 +854,7 @@ const showText=(t,txt)=>{form(t,`<p class="muted" style="margin:0">Select all an
 /* ---------- connect ---------- */
 function note(m){$('#dbNote').hidden=!m;$('#dbMsg').textContent=m||''}
 async function start(){route();
+  try{claude.use('sample').then(async sm=>{sampler=sm||null;sLim=sm?await sm.limits().catch(()=>null):null;if(ui.view==='scan')renderScan()}).catch(()=>{sampler=null;if(ui.view==='scan')renderScan()})}catch{sampler=null}
   const tm=setTimeout(()=>{if(!got)note('Can’t reach the database yet. Check your connection; the page keeps trying.')},10000);let got=false;
   db=await claude.use('db').catch(()=>null);
   if(!db){dbState='none';clearTimeout(tm);note('The database is not available in this view. Open the page on claude.ai while signed in to save orders.');pill();return}
