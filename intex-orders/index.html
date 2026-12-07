@@ -102,7 +102,7 @@ dialog form{display:grid;gap:12px}dialog label{display:grid;gap:4px;font-size:14
 [hidden]{display:none!important}
 body.ro .w{pointer-events:none;opacity:.5}
 @media(max-width:820px){.hero{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:600px){nav{margin:0;width:100%}nav a{padding:10px 8px;font-size:14px}.row2{grid-template-columns:1fr 1fr}
+@media(max-width:700px){.row2{grid-template-columns:1fr 1fr}
 table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 10px;padding-inline-start:8.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.stack .acts{justify-content:flex-start}}
 @media(prefers-reduced-motion:reduce){.load{transition:none}}
 .plinfo{margin:0 0 12px;color:#cfe0ff;font-size:14px}.plinfo b{color:#fff;font-weight:600}.plinfo a{color:#fff;font-weight:600}
@@ -119,8 +119,70 @@ button.pri:disabled{opacity:.5}.btn.pri{background:var(--coral);border-color:var
 .crop{padding:0;border-radius:6px;overflow:hidden;min-height:0;display:block;max-width:300px}.crop img{display:block;width:100%;height:auto}
 .ssku{width:6.5em}.sn{width:4.6em}.sst small{display:block;color:var(--mute);white-space:normal;margin-top:3px}
 .shot{position:relative;max-height:70vh;overflow:auto}.shot img{display:block;width:100%}.shot i{position:absolute;left:0;right:0;height:5%;transform:translateY(-50%);border-block:2px solid var(--coral);background:color-mix(in srgb,var(--coral) 14%,transparent);pointer-events:none}
+/* ---- interface: surfaces, navigation, device layouts ---- */
+.sheet,.card{box-shadow:0 1px 2px rgba(11,24,48,.05),0 6px 18px -12px rgba(11,24,48,.18)}
+tbody tr:not(.cat):hover td{background:color-mix(in srgb,var(--band) 5%,transparent)}
+button:not(:disabled):hover,.btn:hover{border-color:color-mix(in srgb,var(--band) 45%,var(--line))}
+button.pri:not(:disabled):hover,.btn.pri:hover{filter:brightness(1.06);border-color:var(--coral)}
+.top{position:relative}
+nav a{gap:8px;white-space:nowrap}nav svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.sumbar{position:fixed;inset:0 0 auto 0;z-index:8;background:var(--band);color:#fff;padding:8px max(4vw,14px);display:flex;gap:6px 16px;align-items:center;flex-wrap:wrap;font-size:14px;box-shadow:0 6px 18px -8px rgba(0,0,0,.45);transform:translateY(-110%);transition:transform .2s}
+.sumbar.on{transform:none}.sumbar b{font:800 17px Archivo,Inter,sans-serif}.sumbar span{color:#cfe0ff}
+.sumbar .mt{flex:1 1 90px;max-width:220px;height:8px;border-radius:4px;background:rgba(255,255,255,.22);overflow:hidden}.sumbar .mt i{display:block;height:100%;background:var(--kraft);border-radius:4px}.sumbar .mt i.over{background:var(--coral)}
+#oT{min-width:860px}
+.places{display:grid;gap:0;margin-top:14px}.places .orow:first-child{border-top:0}
+@media(min-width:701px) and (max-width:1100px){.bar{row-gap:4px}nav{width:100%;margin:0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}nav a{flex:1 0 auto;justify-content:center}}
+@media(max-width:700px){
+ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
+ .band{padding-inline:12px}.top{padding-top:12px}.bar{justify-content:space-between;padding-bottom:12px}h1{font-size:18px}h2{font-size:21px}
+ nav{position:fixed;inset:auto 0 0 0;z-index:9;margin:0;display:grid;grid-template-columns:repeat(6,1fr);gap:0;background:var(--paper);border-top:1px solid var(--line);padding:4px 2px calc(4px + env(safe-area-inset-bottom));box-shadow:0 -8px 20px -14px rgba(0,0,0,.4)}
+ nav a{flex-direction:column;gap:2px;justify-content:center;padding:6px 0;font-size:11px;font-weight:600;color:var(--mute);border-radius:10px;min-height:52px;line-height:1.1}
+ nav a.on{background:transparent;color:var(--band)}nav a.on svg{stroke-width:2.3}nav a:hover:not(.on){background:transparent}nav svg{width:22px;height:22px}
+ :root[data-theme=dark] nav a.on{color:#9cc3ff}
+ .toast{bottom:calc(78px + env(safe-area-inset-bottom))}
+ .hero{padding:4px 0 18px;gap:14px}.ctl{display:grid;grid-template-columns:1fr 1fr;margin-bottom:12px}.ctl select,.ctl button{width:100%}.ctl button{justify-content:center}
+ .box{height:104px}.big{font-size:34px}
+ .tools>h2.grow{flex-basis:100%}.tools>.btn,.tools>button{flex:1 1 auto;justify-content:center}.tools .seg{flex:1 1 100%}.tools .seg label{flex:1 1 auto;padding-block:9px}
+ .card{padding:14px}.acts button{flex:1 1 auto;justify-content:center}
+ .stack td[colspan]{padding-inline-start:10px}.stack td[colspan]::before{display:none}
+ #oT{min-width:0}#oT thead{display:none}
+ #oT tr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px 8px;padding:12px 10px;border-bottom:1px solid var(--line)}
+ #oT td{border:0;padding:0;text-align:start;background:none!important}#oT tr.has{background:color-mix(in srgb,var(--aqua) 9%,transparent)}
+ #oT td:nth-child(1),#oT td:nth-child(2),#oT td[colspan]{grid-column:1/-1}#oT td:nth-child(1){font-size:15px}#oT td:nth-child(1) small{display:inline;margin-inline-start:6px}
+ #oT td:nth-child(n+3):not([colspan])::before{content:attr(data-l);display:block;font-size:11px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #oT td:nth-child(7){grid-column:1/3}#oT td:nth-child(7) .qty{width:100%;text-align:start;font-weight:600}
+ #oT tr.cat{display:block;padding:8px 10px;background:var(--bg)}#oT .sug{min-height:30px;padding:2px 10px}
+ .orow{flex-wrap:wrap}
+}
+@media(prefers-reduced-motion:reduce){.sumbar{transition:none}}
+/* ---- charts ---- */
+.viz{--s1:light-dark(#257de0,#338ced);--s2:light-dark(#f47230,#e76624);--neu:light-dark(#d5dde8,#24364f);--dn2:light-dark(#257de0,#338ced);--dn1:light-dark(#84b9f3,#1f5fae);--mid:light-dark(#9aa3ae,#5b6676);--up1:light-dark(#f4a3a3,#a34a52);--up2:light-dark(#ec4647,#eb6263);
+ --q1:light-dark(#84b9f3,#1757ac);--q2:light-dark(#519ced,#2370cd);--q3:light-dark(#257de0,#338ced);--q4:light-dark(#1757ac,#6aabf1);--q5:light-dark(#0e3d7e,#9dc8f7)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:12px;margin-bottom:18px}
+.tile{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:grid;gap:2px;align-content:start}
+.tile span{font-size:13px;color:var(--mute)}.tile b{font:800 clamp(20px,2.6vw,27px)/1.15 Archivo,Inter,sans-serif;overflow-wrap:anywhere}.tile small{font-size:13px;color:var(--mute)}
+.cgrid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:18px}.cgrid>.card{grid-column:span 6;display:flex;flex-direction:column}.cgrid>.card.wide{grid-column:1/-1}
+@media(max-width:900px){.cgrid>.card{grid-column:1/-1}}
+.card>h3+.muted{margin:-4px 0 12px}.cbody{flex:1}.cnone{padding:26px 8px;text-align:center;color:var(--mute)}
+.tv{margin-top:14px;border-top:1px solid var(--line);padding-top:8px}.tv summary{cursor:pointer;font-size:13px;color:var(--mute);font-weight:600;min-height:32px;display:flex;align-items:center}.tv table{font-size:13px;margin-top:6px}
+.cols{display:flex;align-items:flex-end;gap:2px;height:210px;border-bottom:1px solid var(--line);padding-top:22px}
+.cols>div{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;cursor:default}
+.cols i{display:block;width:min(24px,70%);background:var(--s1);border-radius:4px 4px 0 0;min-height:2px}.cols em{font:600 12px Inter,sans-serif;font-style:normal;white-space:nowrap}
+.colx{display:flex;gap:2px;margin-top:6px}.colx span{flex:1;text-align:center;font-size:12px;color:var(--mute);line-height:1.25;overflow-wrap:anywhere}.colx span.sel{color:var(--ink);font-weight:600}
+.hb{display:grid;grid-template-columns:minmax(70px,34%) minmax(0,1fr) auto;gap:9px 12px;align-items:center;font-size:13px}
+.hb .lb{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hb .lb b{font-weight:600;margin-inline-end:6px}.hb .tr{position:relative;height:14px}.hb .tr i{position:absolute;inset:0 auto 0 0;background:var(--s1);border-radius:0 4px 4px 0;min-width:2px}
+.hb .tr i.bk{background:var(--neu)}.hb .tr i.fr{inset:3px auto 3px 0}.hb .v{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap;text-align:end}
+.hb>*{cursor:default}
+.lg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mute);margin:0 0 12px}.lg span{display:inline-flex;align-items:center;gap:6px}.lg i{width:10px;height:10px;border-radius:2px;background:var(--s1);flex:none}
+.tm{position:relative;width:100%;height:340px}.tm div{position:absolute;padding:1px}.tm div>span{display:block;width:100%;height:100%;border-radius:4px;padding:7px 9px;font-size:12px;line-height:1.25;overflow:hidden;cursor:default}
+.tm b{display:block;font-weight:600}.tm .d{color:#fff}.tm .l{color:#0b1830}
+.boxes{display:grid;grid-template-columns:minmax(70px,auto) minmax(0,1fr) auto;gap:12px 14px;align-items:center;font-size:13px}
+.boxes .bx{display:flex;flex-wrap:wrap;gap:6px}.boxes .bx u{display:block;width:62px;height:26px;border:2px solid var(--mute);border-radius:3px;position:relative;overflow:hidden;background:var(--soft);text-decoration:none}
+.boxes .bx u i{position:absolute;inset:0 auto 0 0;background:var(--kraft);background-image:repeating-linear-gradient(90deg,transparent 0 9px,rgba(0,0,0,.2) 9px 10px)}
+#tip{position:fixed;z-index:20;pointer-events:none;background:light-dark(#0b1830,#e7eef9);color:light-dark(#fff,#0b1830);border-radius:8px;padding:8px 11px;font-size:13px;line-height:1.4;white-space:pre-line;max-width:min(280px,80vw);box-shadow:0 8px 24px rgba(0,0,0,.3);opacity:0;transition:opacity .12s}#tip.on{opacity:1}#tip::first-line{font-weight:600}
+@media(max-width:700px){.tm{height:300px}.cols{height:180px}.cols em{font-size:11px}.hb{grid-template-columns:minmax(70px,40%) minmax(0,1fr) auto}}
 </style>
-<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l]),#oT td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
 <header class="band top"><div class="wrap">
@@ -128,8 +190,12 @@ button.pri:disabled{opacity:.5}.btn.pri{background:var(--coral);border-color:var
     <h1>Intex supply orders</h1>
     <span class="pill" id="pill">Connecting…</span>
     <nav id="nav">
-      <a href="#order" data-v="order">Order</a><a href="#seasons" data-v="seasons">Seasons</a>
-      <a href="#prices" data-v="prices">Price lists</a><a href="#stock" data-v="stock">My stock</a><a href="#import" data-v="import">Import</a>
+      <a href="#order" data-v="order"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8"/></svg><span>Order</span></a>
+      <a href="#seasons" data-v="seasons"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>Seasons</span></a>
+      <a href="#prices" data-v="prices"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="8" cy="8" r="1.5"/></svg><span>Prices</span></a>
+      <a href="#stock" data-v="stock"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V9l9-5 9 5v12M8 21v-8h8v8M8 17h8"/></svg><span>Stock</span></a>
+      <a href="#charts" data-v="charts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V4M16 20v-7M22 20H2"/></svg><span>Charts</span></a>
+      <a href="#import" data-v="import"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg><span>Import</span></a>
     </nav>
   </div>
   <div class="hero" id="hero">
@@ -155,6 +221,7 @@ button.pri:disabled{opacity:.5}.btn.pri{background:var(--coral);border-color:var
   </div>
 </div></header>
 
+<div class="sumbar" id="sumbar" aria-hidden="true"></div>
 <main>
 <div class="band"><div class="wrap">
   <div class="note info" id="legacyNote" hidden><p id="legacyMsg"></p><select id="legacySel" class="w" aria-label="Season for this price list"></select><button id="legacyGo" class="pri w" type="button">Link</button></div>
@@ -171,7 +238,7 @@ button.pri:disabled{opacity:.5}.btn.pri{background:var(--coral);border-color:var
       <button id="delO" class="w" type="button">Delete order…</button>
     </div>
     <p class="muted" id="lockMsg" hidden>This order is no longer a draft, so quantities are locked. Set the status back to Draft to change them.</p>
-    <div class="sheet"><div class="scroll"><table id="oT" style="min-width:860px">
+    <div class="sheet"><div class="scroll"><table id="oT">
       <thead><tr><th>Item #</th><th>Description</th><th class="n">Cost each</th><th class="n">In stock</th><th class="n" id="refH">Last season</th><th class="n">Suggested</th><th class="n">Order pcs</th><th class="n">Cartons</th><th class="n">Line total</th></tr></thead>
       <tbody></tbody></table></div></div>
     <p class="muted">Prices, std packs and volumes come from the order season’s own price list; “was” shows the compared season’s price. Suggested = the compared season’s quantity minus your stock, rounded up to full cartons.</p>
@@ -208,6 +275,17 @@ button.pri:disabled{opacity:.5}.btn.pri{background:var(--coral);border-color:var
     <div class="tools"><h2 class="grow">My stock</h2><span class="muted" id="stTot"></span><a class="btn pri" href="#scan">Scan handwritten count</a></div>
     <div class="tools"><input class="grow" id="sq" type="search" placeholder="Search item # or description" aria-label="Search stock"></div>
     <div class="sheet"><table class="stack"><thead><tr><th>Item #</th><th>Description</th><th>Category</th><th class="n">In stock (pcs)</th><th class="n">Value at cost</th></tr></thead><tbody id="kT"></tbody></table></div>
+    <div class="card" id="scLog" hidden style="margin-top:18px"><h3>Saved counts</h3>
+      <p class="muted" style="margin:0">Every scan you save is listed here. If a place was counted twice by mistake, undo that count and its pieces come back out of your stock.</p>
+      <div class="places" id="scLogB"></div></div>
+  </section>
+
+  <section id="v-charts" class="viz" hidden>
+    <div class="tools"><h2 class="grow">Charts</h2>
+      <label class="muted" style="display:flex;gap:8px;align-items:center">Season <select id="chS" aria-label="Season to chart"></select></label>
+      <label class="muted" style="display:flex;gap:8px;align-items:center">Compare with <select id="chR" aria-label="Season to compare with"></select></label></div>
+    <div class="tiles" id="chTiles"></div>
+    <div class="cgrid" id="chGrid"></div>
   </section>
 
   <section id="v-scan" hidden>
@@ -225,7 +303,12 @@ button.pri:disabled{opacity:.5}.btn.pri{background:var(--coral);border-color:var
       <div class="tools"><span class="seg"><label><input type="checkbox" id="scOnly"> Only lines to check</label></span><button id="scAdd" class="w" type="button">Add a line</button><button id="scCopy" class="w" type="button">Copy sheet</button><button id="scCsv" class="w" type="button">Download sheet</button><button id="scClear" class="w" type="button">Start over</button></div>
       <div class="sheet"><table class="stack"><thead><tr><th>Page</th><th>On the paper</th><th>Item #</th><th>Description</th><th class="n">Cartons</th><th class="n">Pack</th><th class="n">Loose pcs</th><th class="n">Total pcs</th><th>Reading</th><th></th></tr></thead><tbody id="scB"></tbody></table></div>
       <h3 style="margin-top:20px">3 · Save to my stock</h3>
-      <div class="tools"><span class="seg"><label><input type="checkbox" id="scRep"> Replace all my stock with this count (otherwise only these items change)</label></span></div>
+      <p class="muted" style="margin:0 0 10px">Stock kept in more than one place? Scan each place and save it with <b>Add</b>: an item that is already in your stock gets the new pieces added on top.</p>
+      <div class="seg" id="scMode" style="margin-bottom:10px">
+        <label><input type="radio" name="scm" value="add" checked> Add to my stock</label>
+        <label><input type="radio" name="scm" value="set"> Set these items to this count</label>
+        <label><input type="radio" name="scm" value="rep"> Replace all my stock</label></div>
+      <div class="tools"><input class="grow" id="scPlace" maxlength="40" placeholder="Where was this counted? e.g. Warehouse 2 (optional)" aria-label="Storage place"></div>
       <div class="tools"><button id="scGo" class="pri w" type="button" disabled>Save to my stock</button><span class="muted" id="scGoMsg"></span></div></div>
   </section>
 
@@ -257,6 +340,7 @@ button.pri:disabled{opacity:.5}.btn.pri{background:var(--coral);border-color:var
 
 <dialog id="dlg"><form method="dialog" id="dform"></form></dialog>
 <div class="toast" id="toast" role="status"></div>
+<div id="tip" role="tooltip"></div>
 
 <script>
 {
@@ -324,9 +408,9 @@ function pill(){const el=$('#pill');const busy=pending>0||Object.values(Q).some(
 const overlay=(p,d)=>{const x=Q[p];return x&&x.p?merge(clone(d),x.p):clone(d)};
 
 /* ---------- views ---------- */
-function route(){const v=(location.hash||'#order').slice(1);ui.view=['order','seasons','prices','stock','import','scan'].includes(v)?v:'order';
+function route(){const v=(location.hash||'#order').slice(1);ui.view=['order','seasons','prices','stock','charts','import','scan'].includes(v)?v:'order';
   $$('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===(ui.view==='scan'?'stock':ui.view)));
-  $$('main section').forEach(s=>s.hidden=s.id!=='v-'+ui.view);$('#hero').hidden=ui.view!=='order';render()}
+  $$('main section').forEach(s=>s.hidden=s.id!=='v-'+ui.view);$('#hero').hidden=ui.view!=='order';sumShow();hideTip();render()}
 addEventListener('hashchange',route);
 const go=(v,set)=>{if(set)set();if(location.hash==='#'+v)route();else location.hash=v};
 
@@ -335,7 +419,7 @@ function pickSeasons(){const L=sorted();if(!season(ui.t))ui.t=(L.find(s=>s.statu
 const opts=(sel,list,v,empty,lab=s=>s.name)=>{sel.innerHTML=(empty?`<option value="">${h(empty)}</option>`:'')+list.map(s=>`<option value="${h(s.id)}"${s.id===v?' selected':''}>${h(lab(s))}</option>`).join('')};
 
 function render(){setFmt();legacy();
-  if(ui.view==='order')renderOrder();else if(ui.view==='seasons')renderSeasons();else if(ui.view==='prices')renderPrices();else if(ui.view==='stock')renderStock();else if(ui.view==='scan')renderScan();else renderImport()}
+  if(ui.view==='order')renderOrder();else if(ui.view==='seasons')renderSeasons();else if(ui.view==='prices')renderPrices();else if(ui.view==='stock')renderStock();else if(ui.view==='scan')renderScan();else if(ui.view==='charts')renderCharts();else renderImport()}
 const busyIn=sel=>{const a=document.activeElement;return a&&a.tagName==='INPUT'&&a.closest(sel)};
 const dirty={};$('main').addEventListener('focusout',()=>setTimeout(()=>{for(const k in dirty)if(dirty[k]&&!busyIn('#'+k)){dirty[k]=0;render()}},0));
 
@@ -358,6 +442,7 @@ function summary(){const t=season(ui.t),r=season(ui.r),T=totals(t),B=BOX[ui.box]
   $('#blab').textContent=load<=1?`${fn(+T.cbm.toFixed(1))} / ${B.cbm} m³ · ${fn(Math.round(T.kg))} / ${fn(B.kg)} kg`:`${Math.ceil(load-1e-9)} containers`;
   $('#boxTxt').textContent=!load?'Container load: empty':(full&&rest>1e-9?`${full} full + ${pct}% of container ${full+1}`:full?`${full} full container${full>1?'s':''}`:`${pct}% of one container`)+(byW?' (by weight)':'');
   const ok=T.cbm>=MIN40.cbm||T.kg>=MIN40.kg;$('#minTxt').textContent=!t?'':ok?'Meets the Intex minimum order of one full 40′ container.':`Intex minimum is one full 40′ container (55.2 m³ or 20,865 kg): ${fn(+(MIN40.cbm-T.cbm).toFixed(1))} m³ to go.`;
+  $('#sumbar').innerHTML=t?`<b>${money(T.val)}</b><span>${h(t.name)} · ${fn(T.pcs)} pcs · ${fn(+T.cbm.toFixed(1))} m³</span><div class="mt"><i class="${load>1?'over':''}" style="width:${Math.min(100,load*100).toFixed(0)}%"></i></div><span>${load>1?fn(+load.toFixed(2))+' containers':Math.round(load*100)+'% of a container'}</span>`:'';
   const lock=!!t&&t.status!=='draft';$('#lockMsg').hidden=!lock;$('#stSel').value=t?.status||'draft';
   const pi=$('#plInfo');if(!t){pi.textContent='';return}const own=ownPL(t),src=plSrc(t);
   pi.innerHTML=own?`Price list: <b>${h(plLabel(own))}</b> · ${fn(Object.keys(own.items).length)} products`:
@@ -365,6 +450,8 @@ function summary(){const t=season(ui.t),r=season(ui.r),T=totals(t),B=BOX[ui.box]
     `<span class="warn">No price list yet.</span> <a href="#import" data-imp="${h(t.id)}">Import ${h(t.name)}’s price list</a>`}
 document.addEventListener('click',e=>{const a=e.target.closest('[data-imp]');if(!a)return;e.preventDefault();go('import',()=>{ui.is=a.dataset.imp;ui.isPicked=true;document.querySelector('input[name=im][value=price]').checked=true;$('#irep').checked=true})});
 
+let heroOut=false;const sumShow=()=>$('#sumbar').classList.toggle('on',heroOut&&ui.view==='order'&&!!season(ui.t));
+if('IntersectionObserver' in window)new IntersectionObserver(es=>{heroOut=!es[0].isIntersecting;sumShow()}).observe($('#hero'));
 function renderOrder(){pickSeasons();LS.set('t',ui.t);LS.set('r',ui.r);const L=sorted();
   opts($('#tSel'),L,ui.t,L.length?null:'No seasons yet');opts($('#rSel'),L.filter(s=>s.id!==ui.t),ui.r,L.length>1?null:'Nothing');
   const t=season(ui.t),r=season(ui.r),cl=catList(t);if(ui.c&&!cl.includes(ui.c)&&ui.c!=='Not in this season’s price list')ui.c='';
@@ -502,7 +589,19 @@ function stockTot(){const s=stockSeason();let tv=0,tp=0;for(const[k,q]of Object.
 function renderStock(){stockTot();if(busyIn('#kT')){dirty.kT=1;return}const s=stockSeason(),its=itemsOf(s),q=ui.sq?.toLowerCase()||'';
   const keys=[...new Set([...Object.keys(its),...Object.keys(S.stock.qty)])].filter(k=>!q||[k,nameOf(s,k),its[k]?.size,its[k]?.cat].join(' ').toLowerCase().includes(q)).sort(cmpIn(s));
   $('#kT').innerHTML=keys.map(k=>{const i=its[k]||anyItem(k);return`<tr data-k="${h(k)}"><td class="sku">${h(k)}</td><td>${h(nameOf(s,k))}${i?.size?`<small>${h(i.size)}</small>`:''}</td><td>${h(i?.cat||'')}</td><td class="n"><input class="qty w" inputmode="numeric" aria-label="Stock of ${h(k)}" value="${S.stock.qty[k]||''}" placeholder="0"></td><td class="n sv">${money((S.stock.qty[k]||0)*(i?.price||0))}</td></tr>`}).join('')
-    ||`<tr><td colspan="5" class="empty">${q?'Nothing matches.':'Import a season’s price list first, or <a href="#import">import your stock</a>.'}</td></tr>`}
+    ||`<tr><td colspan="5" class="empty">${q?'Nothing matches.':'Import a season’s price list first, or <a href="#import">import your stock</a>.'}</td></tr>`;
+  scLog()}
+const SCM={add:'Added to stock',set:'Set these items',rep:'Replaced all stock'};
+const scList=()=>Object.entries(S.stock.scans||{}).map(([id,c])=>({id,...c})).sort((a,b)=>(b.at||0)-(a.at||0));
+function scLog(){const L=scList();$('#scLog').hidden=!L.length;
+  $('#scLogB').innerHTML=L.map((c,i)=>{const can=c.mode==='add'||i===0;return`<div class="orow"><div><b>${h(c.place||'Scan')}</b> · ${h(SCM[c.mode]||'')}<small>${h(new Date(c.at||0).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'}))} · ${fn(c.n)} items · ${fn(c.pcs)} pcs${c.pages?` · ${fn(c.pages)} page${c.pages>1?'s':''}`:''}</small></div>
+    <button type="button" class="w" data-undo="${h(c.id)}"${can?'':' disabled title="Undo the newer counts first"'}>Undo</button></div>`}).join('')}
+$('#scLogB').addEventListener('click',async e=>{const b=e.target.closest('[data-undo]');if(!b)return;const c=(S.stock.scans||{})[b.dataset.undo];if(!c)return;
+  if(!await ask('Undo this count?',c.mode==='add'?`${fn(c.pcs)} pcs of ${fn(c.n)} items are taken back out of your stock.`:'Your stock goes back to what it was before this count was saved.','Undo'))return;
+  const d=clone(S.stock);d.qty=d.qty||{};
+  if(c.mode==='add')for(const[k,v]of Object.entries(c.lines||{}))d.qty[k]=Math.max(0,(d.qty[k]||0)-v);
+  else if(c.mode==='rep')d.qty=clone(c.prev);else for(const k of Object.keys(c.lines||{}))d.qty[k]=c.prev?.[k]||0;
+  delete d.scans[b.dataset.undo];S.stock=d;await replace('app/stock',d);renderStock();toast('Count undone.')});
 $('#sq').addEventListener('input',e=>{ui.sq=e.target.value;renderStock()});
 $('#kT').addEventListener('input',e=>{if(!e.target.classList.contains('qty'))return;e.target.value=e.target.value.replace(/[^0-9]/g,'');const tr=e.target.closest('tr'),k=tr.dataset.k,v=+e.target.value||0,s=stockSeason();
   S.stock.qty[k]=v;tr.querySelector('.sv').textContent=money(v*((itemIn(s,k)||anyItem(k))?.price||0));patch('app/stock',{qty:{[k]:v}});stockTot()});
@@ -859,9 +958,93 @@ async function scRead(){if(SC.busy||!sampler)return;SC.busy=true;SC.ctl=new Abor
     catch(e){const c=e?.code;s.state='error';s.msg=SCERR[c]||'Could not read this page. Press Read to try again.';if(['cancelled','not_granted','rate_limited','session_expired','sampling_disabled','not_declared','images_unavailable'].includes(c))stop=true}}
   SC.busy=false;SC.ctl=null;const bad=SC.shots.filter(s=>s.state==='error');$('#scProg').textContent=bad.length?bad[0].msg:SC.rows.length?'Done. Check the sheet below against your pages.':'';renderScan();if(SC.rows.length&&!bad.length)$('#scRev').scrollIntoView({behavior:'smooth',block:'start'})}
 $('#scRead').addEventListener('click',scRead);$('#scStop').addEventListener('click',()=>SC.ctl?.abort());
-$('#scGo').addEventListener('click',async()=>{if(scTodo().length||!SC.rows.length)return;const rep=$('#scRep').checked,add={};for(const r of SC.rows)add[r.sku]=(add[r.sku]||0)+scQty(r);const n=Object.keys(add).length;
-  if(!await ask(rep?'Replace all my stock with this count?':`Save ${fn(n)} items to my stock?`,rep?`Every item not on these pages is set to zero. ${fn(n)} items, ${fn(Object.values(add).reduce((a,b)=>a+b,0))} pcs.`:`${fn(Object.values(add).reduce((a,b)=>a+b,0))} pcs. Items not on these pages keep the stock they have now.`,'Save'))return;
-  const d={...clone(S.stock),qty:{...(rep?{}:clone(S.stock.qty)),...add}};S.stock=d;await replace('app/stock',d);SC.rows=[];SC.shots=[];scSave();go('stock');toast(`Stock saved for ${fn(n)} items from your scan.`)});
+$('#scGo').addEventListener('click',async()=>{if(scTodo().length||!SC.rows.length)return;const mode=document.querySelector('input[name=scm]:checked')?.value||'add',add={};
+  for(const r of SC.rows)add[r.sku]=(add[r.sku]||0)+scQty(r);const n=Object.keys(add).length,pcs=Object.values(add).reduce((a,b)=>a+b,0),old=S.stock.qty||{},had=Object.keys(add).filter(k=>old[k]>0).length;
+  const msg=mode==='rep'?`Every item not on these pages is set to zero. ${fn(n)} items, ${fn(pcs)} pcs.`:
+    mode==='set'?`${fn(n)} items are set to this count (${fn(pcs)} pcs)${had?`; ${fn(had)} of them already have stock, which is overwritten`:''}. Items not on these pages keep their stock.`:
+    `${fn(pcs)} pcs of ${fn(n)} items are added to your stock.${had?` ${fn(had)} of these items are already in stock from another count, so the new pieces are added on top.`:''}`;
+  if(!await ask(mode==='rep'?'Replace all my stock with this count?':mode==='set'?`Set ${fn(n)} items to this count?`:`Add ${fn(n)} items to my stock?`,msg,mode==='add'?'Add to stock':'Save'))return;
+  const qty=mode==='rep'?{}:clone(old),prev=mode==='rep'?clone(old):{};
+  for(const[k,v]of Object.entries(add)){if(mode==='set')prev[k]=old[k]||0;qty[k]=mode==='add'?(old[k]||0)+v:v}
+  const scans=clone(S.stock.scans);scans['c'+Date.now().toString(36)]={at:Date.now(),mode,place:$('#scPlace').value.trim(),pages:new Set(SC.rows.map(r=>r.p)).size,n,pcs,lines:add,...(mode==='add'?{}:{prev})};
+  const ids=Object.keys(scans).sort((a,b)=>(scans[b].at||0)-(scans[a].at||0));for(const id of ids.slice(12))delete scans[id];for(const id of ids.slice(1))if(scans[id]&&scans[id].mode==='rep')delete scans[id].prev;
+  const d={...clone(S.stock),qty,scans};S.stock=d;await replace('app/stock',d);SC.rows=[];SC.shots=[];scSave();$('#scPlace').value='';document.querySelector('input[name=scm][value=add]').checked=true;go('stock');
+  toast(mode==='add'?`${fn(pcs)} pcs added to your stock (${fn(n)} items).`:`Stock saved for ${fn(n)} items from your scan.`)});
+
+/* ---------- charts ---------- */
+const tipEl=$('#tip');const hideTip=()=>tipEl.classList.remove('on');
+function showTip(el,x,y){tipEl.textContent=el.dataset.tip;tipEl.classList.add('on');const w=tipEl.offsetWidth,hh=tipEl.offsetHeight;
+  tipEl.style.left=Math.max(8,Math.min(innerWidth-w-8,x+14))+'px';tipEl.style.top=(y+hh+24>innerHeight?Math.max(8,y-hh-12):y+16)+'px'}
+$('#v-charts').addEventListener('pointermove',e=>{const el=e.target.closest('[data-tip]');el?showTip(el,e.clientX,e.clientY):hideTip()});
+$('#v-charts').addEventListener('pointerdown',e=>{const el=e.target.closest('[data-tip]');el?showTip(el,e.clientX,e.clientY):hideTip()});
+$('#v-charts').addEventListener('pointerleave',hideTip);addEventListener('scroll',hideTip,{passive:true});
+const short=v=>{const a=Math.abs(v||0);return a>=1e6?+(v/1e6).toFixed(a>=1e7?1:2)+'M':a>=1e4?+(v/1e3).toFixed(a>=1e5?0:1)+'K':fn(Math.round(v||0))};
+const curSym=()=>{try{return fmC.formatToParts(0).find(p=>p.type==='currency')?.value||''}catch{return''}};
+const mShort=v=>{const c=curSym();return(c.length>1?'':c)+short(v)};
+const itemAny=(s,k)=>itemIn(s,k)||anyItem(k);
+const tview=(head,rows)=>`<details class="tv"><summary>Show as table</summary><div class="scroll"><table><thead><tr>${head.map((x,i)=>`<th${i?' class="n"':''}>${h(x)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map((x,i)=>`<td${i?' class="n"':''}>${h(x)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>`;
+const ccard=(title,sub,body,tv,wide)=>`<div class="card${wide?' wide':''}"><h3>${h(title)}</h3><p class="muted">${h(sub)}</p><div class="cbody">${body}</div>${tv||''}</div>`;
+const cnone=m=>`<div class="cnone">${h(m)}</div>`;
+function squarify(items,W,H){const out=[];let x=0,y=0,w=W,hh=H,rest=items.filter(i=>i.v>0),tot=rest.reduce((a,i)=>a+i.v,0);if(!tot)return out;
+  const worst=(row,side,sc)=>{const sum=row.reduce((a,i)=>a+i.v,0)*sc,mx=Math.max(...row.map(i=>i.v))*sc,mn=Math.min(...row.map(i=>i.v))*sc;return Math.max(side*side*mx/(sum*sum),sum*sum/(side*side*mn))};
+  while(rest.length){const sc=w*hh/rest.reduce((a,i)=>a+i.v,0),side=Math.min(w,hh);let row=[rest[0]],n=1;
+    while(n<rest.length&&worst([...row,rest[n]],side,sc)<=worst(row,side,sc)){row.push(rest[n]);n++}
+    const sum=row.reduce((a,i)=>a+i.v,0)*sc,th=sum/side;let off=0;
+    for(const i of row){const len=i.v*sc/th;out.push(w>=hh?{...i,x,y:y+off,w:th,h:len}:{...i,x:x+off,y,w:len,h:th});off+=len}
+    if(w>=hh){x+=th;w-=th}else{y+=th;hh-=th}rest=rest.slice(n)}
+  return out}
+function renderCharts(){const L=sorted();if(!season(ui.cs))ui.cs=season(ui.t)?ui.t:L[0]?.id||null;
+  if(!season(ui.cr)||ui.cr===ui.cs){const i=L.findIndex(x=>x.id===ui.cs);ui.cr=(L[i+1]||L.find(x=>x.id!==ui.cs))?.id||null}
+  opts($('#chS'),L,ui.cs,L.length?null:'No seasons yet');opts($('#chR'),L.filter(x=>x.id!==ui.cs),ui.cr,L.length>1?null:'Nothing');
+  const s=season(ui.cs),r=season(ui.cr),T=totals(s),R=totals(r),B=BOX[ui.box]||BOX.hq,sq=S.stock.qty||{};
+  if(!s){$('#chTiles').innerHTML='';$('#chGrid').innerHTML=`<div class="card wide">${cnone('Create a season and import its order or price list to see charts.')}</div>`;return}
+  let sp=0,sv=0,sn=0;for(const[k,q]of Object.entries(sq)){if(!(q>0))continue;sn++;sp+=q;sv+=q*(itemAny(s,k)?.price||0)}
+  const load=Math.max(T.cbm/B.cbm,T.kg/B.kg),dv=r&&R.val?Math.round((T.val/R.val-1)*100):null;
+  $('#chTiles').innerHTML=[['Order value',money(T.val),dv==null?s.name:`${dv>0?'▲ +':dv<0?'▼ ':''}${dv}% vs ${r.name}`],['Pieces ordered',fn(T.pcs),`${fn(T.n)} lines · ${fn(T.ctn)} cartons`],
+    ['Volume',fn(+T.cbm.toFixed(1))+' m³',load?`${fn(+load.toFixed(2))} container${load>1?'s':''} of ${B.cbm} m³`:'Nothing ordered yet'],['Stock on hand',fn(sp)+' pcs',`${fn(sn)} items · ${money(sv)} at cost`]]
+    .map(t=>`<div class="tile"><span>${h(t[0])}</span><b>${h(t[1])}</b><small>${h(t[2])}</small></div>`).join('');
+  const C=[];
+  /* 1 value by season */
+  {const A=[...L].reverse().map(x=>({x,v:totals(x).val})),mx=Math.max(...A.map(a=>a.v),0);
+   C.push(ccard('Order value by season','What each season’s order costs at its own prices',mx?`<div class="cols">${A.map(a=>`<div data-tip="${h(a.x.name+'\n'+money(a.v)+'\n'+(STAT[a.x.status]||''))}"><em>${h(mShort(a.v))}</em><i style="height:${(a.v/mx*100).toFixed(1)}%"></i></div>`).join('')}</div><div class="colx">${A.map(a=>`<span${a.x.id===s.id?' class="sel"':''}>${h(a.x.name)}</span>`).join('')}</div>`:cnone('No season has an order yet.'),
+     mx?tview(['Season','Order value'],A.map(a=>[a.x.name,money(a.v)])):''))}
+  /* 2 containers */
+  {const A=[...L].reverse().map(x=>{const t=totals(x);return{x,t,l:Math.max(t.cbm/B.cbm,t.kg/B.kg)}}).filter(a=>a.l>0);
+   C.push(ccard('Containers per season',`Each box is one ${B.cbm} m³ container, filled by volume or weight, whichever is reached first`,A.length?`<div class="boxes">${A.map(a=>{const full=Math.floor(a.l+1e-9),part=a.l-full,n=Math.min(24,Math.ceil(a.l-1e-9));
+     return`<span${a.x.id===s.id?' style="font-weight:600"':''}>${h(a.x.name)}</span><div class="bx" data-tip="${h(a.x.name+'\n'+fn(+a.l.toFixed(2))+' containers\n'+fn(+a.t.cbm.toFixed(1))+' m³ · '+fn(Math.round(a.t.kg))+' kg')}">${Array.from({length:n},(_,i)=>`<u><i style="width:${i<full?100:(part*100).toFixed(0)}%"></i></u>`).join('')}</div><span class="n"><b>${fn(+a.l.toFixed(1))}</b></span>`}).join('')}</div>`:cnone('No season has an order yet.'),
+     A.length?tview(['Season','Containers','m³','kg'],A.map(a=>[a.x.name,fn(+a.l.toFixed(2)),fn(+a.t.cbm.toFixed(1)),fn(Math.round(a.t.kg))])):''))}
+  /* 3 treemap: where the money goes */
+  {const m={};for(const[k,q]of Object.entries(s.lines||{})){if(!(q>0))continue;const c=catKey(itemAny(s,k)).replace('Not in this season’s price list','Not in price list');m[c]=(m[c]||0)+q*priceOf(s,k)}
+   let A=Object.entries(m).map(([n,v])=>({n,v})).filter(a=>a.v>0).sort((a,b)=>b.v-a.v);if(A.length>14){const o=A.slice(13).reduce((a,b)=>a+b.v,0);A=[...A.slice(0,13),{n:`${A.length-13} smaller categories`,v:o}]}
+   const W=Math.max(280,Math.min(1200,($('#chGrid').clientWidth||900)-38)),H=innerWidth<=700?300:340,tot=A.reduce((a,b)=>a+b.v,0),mx=A[0]?.v||1;
+   const bg=(getComputedStyle($('#chTiles .tile')||document.body).backgroundColor.match(/[\d.]+/g)||[255,255,255]).map(Number),dark=(bg[0]*.299+bg[1]*.587+bg[2]*.114)<128;
+   C.push(ccard(`Where the money goes · ${s.name}`,'Order value by category: the bigger and deeper the tile, the more of the order it takes',A.length?`<div class="tm" style="height:${H}px">${squarify(A,W,H).map(t=>{const q=Math.min(5,Math.max(1,Math.ceil(t.v/mx*5))),lightText=dark?q<=3:q>=3,pw=t.w,ph=t.h,sh=Math.round(t.v/tot*100);
+     return`<div style="left:${(t.x/W*100).toFixed(3)}%;top:${(t.y/H*100).toFixed(3)}%;width:${(t.w/W*100).toFixed(3)}%;height:${(t.h/H*100).toFixed(3)}%"><span class="${lightText?'d':'l'}" style="background:var(--q${q})" data-tip="${h(t.n+'\n'+money(t.v)+' · '+sh+'% of the order')}">${pw>74&&ph>40?`<b>${h(t.n)}</b>${ph>58?h(mShort(t.v)+' · '+sh+'%'):''}`:''}</span></div>`}).join('')}</div>`:cnone(`${s.name} has no order lines yet.`),
+     A.length?tview(['Category','Order value','Share'],A.map(a=>[a.n,money(a.v),Math.round(a.v/tot*100)+'%'])):'',true))}
+  /* 4 top items */
+  {const A=Object.entries(s.lines||{}).filter(([,q])=>q>0).map(([k,q])=>({k,q,v:q*priceOf(s,k)})).sort((a,b)=>b.v-a.v).slice(0,10),mx=A[0]?.v||1;
+   C.push(ccard(`Top 10 items · ${s.name}`,'Largest order lines by value',A.length&&A[0].v?`<div class="hb">${A.map(a=>{const tip=h(a.k+' · '+nameOf(s,a.k)+'\n'+money(a.v)+'\n'+fn(a.q)+' pcs at '+money(priceOf(s,a.k)));return`<span class="lb" data-tip="${tip}"><b>${h(a.k)}</b>${h(nameOf(s,a.k))}</span><div class="tr" data-tip="${tip}"><i style="width:${(a.v/mx*100).toFixed(1)}%"></i></div><span class="v">${h(mShort(a.v))}</span>`}).join('')}</div>`:cnone(`${s.name} has no order lines yet.`),
+     A.length?tview(['Item','Pieces','Value'],A.map(a=>[a.k+' '+nameOf(s,a.k),fn(a.q),money(a.v)])):''))}
+  /* 5 stock left from the order */
+  {const A=Object.entries(s.lines||{}).filter(([,q])=>q>0).map(([k,q])=>({k,q,st:sq[k]||0})).sort((a,b)=>b.q-a.q).slice(0,10),mx=Math.max(...A.map(a=>Math.max(a.q,a.st)),1);
+   C.push(ccard(`Stock against the order · ${s.name}`,'Your ten biggest lines by pieces: what you have in stock now beside what was ordered',A.length?`<div class="lg"><span><i></i>In stock now</span><span><i style="background:var(--neu)"></i>Ordered in ${h(s.name)}</span></div><div class="hb">${A.map(a=>{const tip=h(a.k+' · '+nameOf(s,a.k)+'\nIn stock: '+fn(a.st)+' pcs\nOrdered: '+fn(a.q)+' pcs');
+     return`<span class="lb" data-tip="${tip}"><b>${h(a.k)}</b>${h(nameOf(s,a.k))}</span><div class="tr" data-tip="${tip}"><i class="bk" style="width:${(a.q/mx*100).toFixed(1)}%"></i><i class="fr" style="width:${(a.st/mx*100).toFixed(1)}%${a.st?'':';display:none'}"></i></div><span class="v">${fn(a.st)}</span>`}).join('')}</div>`:cnone(`${s.name} has no order lines yet.`),
+     A.length?tview(['Item','In stock','Ordered'],A.map(a=>[a.k+' '+nameOf(s,a.k),fn(a.st),fn(a.q)])):''))}
+  /* 6 stock value by category */
+  {const m={};for(const[k,q]of Object.entries(sq)){if(!(q>0))continue;const i=itemAny(s,k),c=i?(i.cat||'Other'):'Not in a price list';(m[c]=m[c]||{v:0,p:0}).v+=q*(i?.price||0);m[c].p+=q}
+   const byV=Object.values(m).some(x=>x.v>0),A=Object.entries(m).map(([n,x])=>({n,...x,m:byV?x.v:x.p})).sort((a,b)=>b.m-a.m).slice(0,10),mx=A[0]?.m||1;
+   C.push(ccard('Stock by category',byV?`Value of what is in your stock, at ${s.name} cost`:'Pieces in your stock',A.length?`<div class="hb">${A.map(a=>{const tip=h(a.n+'\n'+money(a.v)+'\n'+fn(a.p)+' pcs');return`<span class="lb" data-tip="${tip}">${h(a.n)}</span><div class="tr" data-tip="${tip}"><i style="width:${(a.m/mx*100).toFixed(1)}%"></i></div><span class="v">${h(byV?mShort(a.v):fn(a.p))}</span>`}).join('')}</div>`:cnone('No stock yet. Scan or import your stock count.'),
+     A.length?tview(['Category','Pieces','Value'],A.map(a=>[a.n,fn(a.p),money(a.v)])):''))}
+  /* 7 price changes */
+  {const a=itemsOf(s),b=r?itemsOf(r):{},same=plSrc(s)&&r&&plSrc(s)===plSrc(r);const bins=[['Down over 10%','dn2',0],['Down 5 to 10%','dn2',0],['Down under 5%','dn1',0],['Same price','mid',0],['Up under 5%','up1',0],['Up 5 to 10%','up2',0],['Up over 10%','up2',0]],xs=['−10%+','−5–10%','−0–5%','0','+0–5%','+5–10%','+10%+'];
+   let n=0;if(!same)for(const k in a){const p=a[k].price,o=b[k]?.price;if(!(p>0&&o>0))continue;const d=(p/o-1)*100;n++;bins[Math.abs(d)<0.05?3:d<=-10?0:d<=-5?1:d<0?2:d<5?4:d<10?5:6][2]++}
+   const mx=Math.max(...bins.map(x=>x[2]),1);
+   C.push(ccard(r?`Price changes · ${s.name} vs ${r.name}`:'Price changes','How many items went down, stayed, or went up in cost between the two price lists',n?`<div class="lg"><span><i style="background:var(--dn2)"></i>Cheaper</span><span><i style="background:var(--mid)"></i>Same</span><span><i style="background:var(--up2)"></i>Dearer</span></div><div class="cols">${bins.map(x=>`<div data-tip="${h(x[0]+'\n'+fn(x[2])+' items · '+Math.round(x[2]/n*100)+'% of '+fn(n))}"><em>${x[2]?fn(x[2]):''}</em><i style="height:${(x[2]/mx*100).toFixed(1)}%;background:var(--${x[1]})${x[2]?'':';visibility:hidden'}"></i></div>`).join('')}</div><div class="colx">${xs.map(x=>`<span>${x}</span>`).join('')}</div>`:cnone(same||!r?'This needs two seasons that each have their own price list.':'The two price lists have no items in common.'),
+     n?tview(['Change in cost','Items'],bins.map(x=>[x[0],fn(x[2])])):''))}
+  $('#chGrid').innerHTML=C.join('')}
+$('#chS').addEventListener('change',e=>{ui.cs=e.target.value;renderCharts()});$('#chR').addEventListener('change',e=>{ui.cr=e.target.value;renderCharts()});
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>{if(ui.view==='charts')renderCharts()});
+let rsT;addEventListener('resize',()=>{clearTimeout(rsT);rsT=setTimeout(()=>{if(ui.view==='charts'&&!document.querySelector('#chGrid details[open]'))renderCharts()},200)});
 
 /* ---------- dialogs ---------- */
 const DEL={};
