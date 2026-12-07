@@ -117,7 +117,7 @@ button.pri:disabled{opacity:.5}.btn.pri{background:var(--coral);border-color:var
 .shots img{width:100%;aspect-ratio:3/4;object-fit:cover;display:block}.shots figcaption{padding:6px 8px 0;font-weight:600;font-size:14px}.shots small{display:block;font-weight:400;color:var(--mute)}
 .shots .sx{margin:6px 8px 8px;min-height:36px;padding:4px 10px;font-weight:500;justify-content:center}
 .crop{padding:0;border-radius:6px;overflow:hidden;min-height:0;display:block;max-width:300px}.crop img{display:block;width:100%;height:auto}
-.ssku{width:6.5em}.sst small{display:block;color:var(--mute);white-space:normal;margin-top:3px}
+.ssku{width:6.5em}.sn{width:4.6em}.sst small{display:block;color:var(--mute);white-space:normal;margin-top:3px}
 .shot{position:relative;max-height:70vh;overflow:auto}.shot img{display:block;width:100%}.shot i{position:absolute;left:0;right:0;height:5%;transform:translateY(-50%);border-block:2px solid var(--coral);background:color-mix(in srgb,var(--coral) 14%,transparent);pointer-events:none}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -214,7 +214,7 @@ button.pri:disabled{opacity:.5}.btn.pri{background:var(--coral);border-color:var
     <div class="tools"><h2 class="grow">Scan a handwritten stock count</h2><a class="btn" href="#stock">Back to my stock</a></div>
     <div class="note" id="scNo" hidden><p>The scanner needs Claude to read the photos, and it is not available in this view. Open the page on claude.ai while signed in.</p></div>
     <div class="card"><h3>1 · Photograph every page</h3>
-      <p class="muted">One page per photo, laid flat, in good light, with the page filling the picture. On the paper, write one item per line: the item number, then the quantity in pieces.</p>
+      <p class="muted">One page per photo, laid flat, in good light, with the page filling the picture. Works with your count sheet (رقم الصنف · عدد الكراتين · التعبئة): the total for each line is cartons × pack + loose pieces (حبة).</p>
       <div class="tools"><button id="scCamB" class="pri" type="button">Take a photo</button><button id="scPickB" type="button">Choose photos</button>
         <input type="file" id="scCam" accept="image/*" capture="environment" hidden><input type="file" id="scPick" accept="image/*" multiple hidden>
         <button id="scRead" class="w" type="button" disabled>Read pages</button><button id="scStop" class="w" type="button" hidden>Stop</button></div>
@@ -223,7 +223,7 @@ button.pri:disabled{opacity:.5}.btn.pri{background:var(--coral);border-color:var
       <p class="muted">Every page is read twice and the two readings are compared. A line is marked <b>Check</b> when the readings differ, the handwriting is unclear, or the item number is not in your price lists. Tap a line’s picture to see it on the photo.</p>
       <p id="scSum" style="margin:0 0 12px"></p>
       <div class="tools"><span class="seg"><label><input type="checkbox" id="scOnly"> Only lines to check</label></span><button id="scAdd" class="w" type="button">Add a line</button><button id="scCopy" class="w" type="button">Copy sheet</button><button id="scCsv" class="w" type="button">Download sheet</button><button id="scClear" class="w" type="button">Start over</button></div>
-      <div class="sheet"><table class="stack"><thead><tr><th>Page</th><th>On the paper</th><th>Item #</th><th>Description</th><th class="n">Quantity</th><th>Reading</th><th></th></tr></thead><tbody id="scB"></tbody></table></div>
+      <div class="sheet"><table class="stack"><thead><tr><th>Page</th><th>On the paper</th><th>Item #</th><th>Description</th><th class="n">Cartons</th><th class="n">Pack</th><th class="n">Loose pcs</th><th class="n">Total pcs</th><th>Reading</th><th></th></tr></thead><tbody id="scB"></tbody></table></div>
       <h3 style="margin-top:20px">3 · Save to my stock</h3>
       <div class="tools"><span class="seg"><label><input type="checkbox" id="scRep"> Replace all my stock with this count (otherwise only these items change)</label></span></div>
       <div class="tools"><button id="scGo" class="pri w" type="button" disabled>Save to my stock</button><span class="muted" id="scGoMsg"></span></div></div>
@@ -746,24 +746,38 @@ function ordersDlg(s){if(!s)return;const T=totals(s),oas=Object.entries(s.oas||{
     ordersDlg(season(s.id))}}
 
 /* ---------- scan a handwritten stock count ---------- */
-const SC={shots:[],rows:LS.get('scan',[]),busy:false,ctl:null,only:false,n:0};
+const SC={shots:[],rows:LS.get('scan',[]).map(r=>r.ctn===undefined&&r.loose===undefined?{...r,ctn:null,pack:null,loose:r.qty??null}:r),busy:false,ctl:null,only:false,n:0};
 let sampler,sLim=null;
 const scSave=()=>LS.set('scan',SC.rows.map(({_c,...r})=>r));
 const knownSkus=()=>{const m=new Set(Object.keys(S.stock.qty));for(const p of Object.values(S.pls))for(const k in p.items||{})m.add(k);for(const s of S.seasons)for(const k in s.lines||{})m.add(k);return m};
 const scName=k=>anyItem(k)?.name||S.seasons.find(x=>x.names?.[k])?.names[k]||'';
 const scPrompt=(nCuts,known)=>`You are reading a photographed, handwritten warehouse stock count for Intex products. Accuracy matters more than anything: the result goes straight into stock records.
 ${nCuts?`Image 1 is the whole page. Images 2 to ${nCuts+1} are enlarged, overlapping strips of the SAME page from top to bottom: use them to read the digits, and image 1 to keep the lines in order. A line that shows in two strips is still ONE line.`:'The image is one page.'}
-Each line has an item number (SKU) and the quantity counted. Item numbers are normally 5 digits (for example 59258 or 28106) and may be followed by letters such as NP, ND or EU: return the digits only. Digits may be written as Western (0-9) or Arabic-Indic (٠-٩) numerals: always return Western digits. The page may be a table, several columns, or loose lines. Headings, dates, names, page numbers and totals are not lines.
+The usual page is an Arabic table read right to left with these columns:
+- رقم الصنف: the item number. Normally 5 digits (for example 28054, 64146), written in Western digits. Return the digits only.
+- عدد الكراتين: the count. It is written as cartons and/or loose pieces: a number followed by ك (or كرتونة) is CARTONS; a number followed by حبة (also written حبه or just حـ) is LOOSE PIECES. "١ك + ٢ حبة" is 1 carton and 2 loose pieces. "٧ حبة" alone is 7 loose pieces and no cartons. A bare number with no word is cartons.
+- التعبئة: the pack, meaning pieces per carton. It may be empty, usually when only loose pieces were counted.
+- ملاحظات: notes. Ignore them.
+There may also be a handwritten line number in the margin beside each line.
+Counts are usually in Arabic-Indic digits: ٠=0 ١=1 ٢=2 ٣=3 ٤=4 ٥=5 ٦=6 ٧=7 ٨=8 ٩=9. In handwriting ٢ can look like a hook or "<", ٣ like a small "w" on a stem, ٤ like a backwards 3 or "ع", ٥ like a small circle "o", ٦ like a "7", ٧ like a "V", ٨ like an upside-down "V", and ٠ is a dot. Do not confuse ٥ (circle, five) with 0, ٦ with 7, or ٧/٨ with each other. In the item numbers, a Western 4 may look like a "y" and a 9 like a "q". Always return Western digits.
+If the page is not laid out like this (loose lines, or one plain quantity per item), put the plain quantity in "loose" and leave "cartons" and "pack" null.
 Rules:
-- Return every line that has an item number, top to bottom (column by column if there are columns), exactly once. Never skip a line and never invent one.
-- Read each digit as it is written. If any digit of the item number or the quantity could be read two ways, set "sure" to false and put the other possible reading in "note".
-- "qty" is the total number of pieces, a whole number. If it is written as a sum (12+6), return the total (18) and say so in "note". Ignore crossed-out numbers and use the correction. If no quantity is written, use null and set "sure" to false.
-- "y" is the vertical position of the line in image 1, from 0 (top edge) to 1 (bottom edge).
+- Return every line that has an item number, top to bottom, exactly once, even if the same item number is on the page twice. Never skip a line and never invent one. Headings, dates, names and totals are not lines.
+- Return what is WRITTEN in each column. Do not multiply or add anything yourself. Use null for a part that is not written.
+- Read each digit as it is written. If any digit of the item number, cartons, pieces or pack could be read two ways, set "sure" to false and put the other possible reading in "note".
+- Ignore crossed-out numbers and use the correction.
+- "no" is the margin line number if one is written, else null. "y" is the vertical position of the line in image 1, from 0 (top edge) to 1 (bottom edge).
 ${known?`These are the valid item numbers. Almost every line should be one of them, so use the list to settle a digit that is hard to read. If what is written is clearly a different number, return what is written and set "sure" to false:\n${known}\n`:''}Reply with only this JSON and no other text:
-{"rows":[{"sku":"59258","qty":24,"y":0.12,"sure":true,"note":""}]}`;
+{"rows":[{"no":1,"sku":"28054","cartons":1,"loose":2,"pack":3,"y":0.12,"sure":true,"note":""}]}`;
 const AR='٠١٢٣٤٥٦٧٨٩';
-const scClean=v=>(Array.isArray(v?.rows)?v.rows:Array.isArray(v)?v:[]).map(r=>{const sku=normSku(String(r?.sku??'').replace(/[٠-٩]/g,d=>AR.indexOf(d)).replace(/[^0-9A-Za-z-]/g,'')).replace(/[A-Za-z-]+$/,''),q=r?.qty==null||r.qty===''?null:Math.round(num(r.qty));
-  return{sku,qty:q!=null&&q>=0?q:null,y:Math.min(1,Math.max(0,+r?.y||0)),sure:r?.sure!==false,note:String(r?.note||'').slice(0,160)}}).filter(r=>/\d/.test(r.sku));
+const scInt=v=>{if(v==null||v==='')return null;const q=Math.round(num(String(v).replace(/[٠-٩]/g,d=>AR.indexOf(d))));return q>=0?q:null};
+const scClean=v=>(Array.isArray(v?.rows)?v.rows:Array.isArray(v)?v:[]).map(r=>{const sku=normSku(String(r?.sku??'').replace(/[٠-٩]/g,d=>AR.indexOf(d)).replace(/[^0-9A-Za-z-]/g,'')).replace(/[A-Za-z-]+$/,'');
+  let ctn=scInt(r?.cartons),loose=scInt(r?.loose),pack=scInt(r?.pack);if(ctn==null&&loose==null&&r?.qty!=null)loose=scInt(r.qty);
+  return{sku,ctn,loose,pack,no:scInt(r?.no),y:Math.min(1,Math.max(0,+r?.y||0)),sure:r?.sure!==false,note:String(r?.note||'').slice(0,160)}}).filter(r=>/\d/.test(r.sku));
+/* pieces = cartons x pack + loose pieces; a missing pack falls back to the price list's std pack and is marked for checking */
+const scStd=k=>anyItem(k)?.ctn||0;
+const scPack=r=>r.pack!=null?r.pack:(r.ctn>0?scStd(r.sku)||null:null);
+const scQty=r=>{const c=r.ctn||0,l=r.loose||0;if(r.ctn==null&&r.loose==null)return null;if(c>0){const p=scPack(r);if(!(p>0))return null;return c*p+l}return l};
 /* line up two independent readings of one page: same item numbers in the same order pair up; what is left pairs by position */
 function scAlign(A,B){const n=A.length,m=B.length,D=Array.from({length:n+1},()=>new Int16Array(m+1));
   for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)D[i][j]=A[i].sku===B[j].sku?D[i+1][j+1]+1:Math.max(D[i+1][j],D[i][j+1]);
@@ -773,16 +787,18 @@ function scAlign(A,B){const n=A.length,m=B.length,D=Array.from({length:n+1},()=>
       gb.forEach((b,k)=>{if(!used.has(k))out.push([null,b])})}ga=[];gb=[]};
   while(i<n&&j<m){if(A[i].sku===B[j].sku){gap();out.push([A[i++],B[j++]])}else if(D[i+1][j]>=D[i][j+1])ga.push(A[i++]);else gb.push(B[j++])}
   while(i<n)ga.push(A[i++]);while(j<m)gb.push(B[j++]);gap();return out.sort((p,q)=>((p[0]||p[1]).y)-((q[0]||q[1]).y))}
+const scPart={ctn:'cartons',pack:'pack (pieces per carton)',loose:'loose pieces'};
 function scMerge(A,B,shot,page,single){const K=knownSkus(),pairs=single?(A||B).map(a=>[a,null]):scAlign(A,B);
-  return pairs.map(([a,b])=>{const r={id:'r'+(++SC.n)+Date.now().toString(36),shot:shot.id,p:page,why:[],ok:false},x=a||b;r.sku=x.sku;r.qty=x.qty;r.y=x.y;
+  return pairs.map(([a,b])=>{const x=a||b,r={id:'r'+(++SC.n)+Date.now().toString(36),shot:shot.id,p:page,why:[],ok:false,sku:x.sku,ctn:x.ctn,loose:x.loose,pack:x.pack,no:x.no??b?.no??null,y:x.y};
     if(a&&b){if(a.sku!==b.sku){const ka=K.has(a.sku),kb=K.has(b.sku);r.sku=kb&&!ka?b.sku:a.sku;r.why.push(`The two readings differ on the item number: ${a.sku} or ${b.sku}`)}
-      if(a.qty!==b.qty){r.qty=a.qty??b.qty;r.why.push(`The two readings differ on the quantity: ${a.qty??'none'} or ${b.qty??'none'}`)}
+      for(const f of['ctn','pack','loose'])if((a[f]??null)!==(b[f]??null)){r[f]=a[f]??b[f];r.why.push(`The two readings differ on the ${scPart[f]}: ${a[f]??'none'} or ${b[f]??'none'}`)}
       if(!a.sure||!b.sure)r.why.push('Handwriting is unclear'+([a.note,b.note].filter(Boolean)[0]?': '+[a.note,b.note].filter(Boolean)[0]:''));
       else{const nt=[a.note,b.note].filter(Boolean)[0];if(nt)r.note=nt}}
     else if(single){r.why.push('Read once only: the second reading failed');if(!x.sure)r.why.push('Handwriting is unclear'+(x.note?': '+x.note:''))}
     else r.why.push('Only one of the two readings found this line'+(x.note?': '+x.note:''));
+    if(r.ctn>0&&r.pack==null)r.why.push(scStd(r.sku)?`No pack is written: the price list’s ${scStd(r.sku)} per carton is used`:'No pack is written');
     return r})}
-const scBad=r=>!/\d/.test(r.sku||'')?'Item number is missing':r.qty==null||!(r.qty>=0)||r.qty!==Math.round(r.qty)?'Quantity is missing':'';
+const scBad=r=>!/\d/.test(r.sku||'')?'Item number is missing':r.ctn==null&&r.loose==null?'Quantity is missing':scQty(r)==null?'Pack (pieces per carton) is missing':'';
 const scNear=(sku,K)=>{const o=[];for(const k of K){if(k.length!==sku.length)continue;let d=0;for(let i=0;i<k.length&&d<2;i++)if(k[i]!==sku[i])d++;if(d===1)o.push(k)}return o.slice(0,3)};
 function scIssues(r,K){const bad=scBad(r),o=[];if(bad)o.push(bad);if(!r.ok){o.push(...r.why);if(!bad&&!K.has(r.sku))o.push('Item number is not in any price list')}return o}
 const scTodo=()=>{const K=knownSkus();return SC.rows.filter(r=>scIssues(r,K).length)};
@@ -791,31 +807,35 @@ function scCrop(r){if(r._c!==undefined)return r._c;const s=SC.shots.find(x=>x.id
   c.getContext('2d').drawImage(s.bmp,0,sy,s.w,bh,0,0,c.width,c.height);return r._c=c.toDataURL('image/jpeg',.8)}
 function scStatus(r,K){const is=scIssues(r,K),near=!r.ok&&/\d/.test(r.sku||'')&&!K.has(r.sku)?scNear(r.sku,K):[];
   return is.length?`<span class="st sent">Check</span><small>${is.map(h).join(' · ')}</small><div class="acts" style="justify-content:flex-start;margin-top:6px">${near.map(k=>`<button type="button" data-use="${h(k)}">Use ${h(k)}</button>`).join('')}${scBad(r)?'':'<button type="button" data-ok="1">Looks right</button>'}</div>`
-    :`<span class="st received">${r.ok?'Checked':'Both readings agree'}</span>${r.note?`<small>${h(r.note)}</small>`:''}${!K.has(r.sku)?'<small>Not in any price list (kept anyway)</small>':''}`}
+    :`<span class="st received">${r.ok?'Checked':'Both readings agree'}</span>${r.note?`<small>${h(r.note)}</small>`:''}${!K.has(r.sku)?'<small>Not in any price list (kept anyway)</small>':''}${r.ctn>0&&r.pack>0&&scStd(r.sku)&&scStd(r.sku)!==r.pack?`<small>Price list says ${scStd(r.sku)} per carton; the ${r.pack} written on the page is used</small>`:''}`}
+function scGaps(){const by={};for(const r of SC.rows)if(r.p&&r.no>0)(by[r.p]=by[r.p]||[]).push(r.no);const o=[];
+  for(const[p,ns]of Object.entries(by)){const st=new Set(ns),miss=[];for(let i=Math.min(...ns);i<Math.max(...ns);i++)if(!st.has(i))miss.push(i);if(miss.length&&miss.length<=12)o.push(`page ${p}: line${miss.length>1?'s':''} ${miss.join(', ')} of the margin numbering ${miss.length>1?'were':'was'} not read — check the paper and add ${miss.length>1?'them':'it'}`)}
+  return o.length?` · <span class="warn">${h(o.join('; '))}</span>`:''}
 function scSummary(){const K=knownSkus(),todo=SC.rows.filter(r=>scIssues(r,K).length).length,by={};for(const r of SC.rows)if(!scBad(r))by[r.sku]=(by[r.sku]||0)+1;const dup=Object.values(by).filter(n=>n>1).length;
-  $('#scSum').innerHTML=`<b>${fn(SC.rows.length)}</b> lines · <b>${fn(SC.rows.reduce((a,r)=>a+(r.qty||0),0))}</b> pcs · ${todo?`<span class="warn">${fn(todo)} to check</span>`:'<b style="color:var(--ok)">all checked</b>'}${dup?` · ${dup} item${dup>1?'s':''} written more than once: their quantities are added together`:''}`;
+  $('#scSum').innerHTML=`<b>${fn(SC.rows.length)}</b> lines · <b>${fn(SC.rows.reduce((a,r)=>a+(scQty(r)||0),0))}</b> pcs · ${todo?`<span class="warn">${fn(todo)} to check</span>`:'<b style="color:var(--ok)">all checked</b>'}${dup?` · ${dup} item${dup>1?'s':''} written more than once: their quantities are added together`:''}${scGaps()}`;
   $('#scGo').disabled=!SC.rows.length||todo>0||!canWrite;$('#scGoMsg').textContent=!SC.rows.length?'':todo?`Check the ${fn(todo)} marked line${todo>1?'s':''} first. Nothing is saved until every line is confirmed.`:`Ready: ${fn(Object.keys(by).length)} items will be saved to My stock.`}
 function renderScan(){const can=!!sampler&&!!sLim?.images;$('#scNo').hidden=sampler===undefined||can;$('#scCamB').disabled=$('#scPickB').disabled=!can||SC.busy;
   $('#scShots').innerHTML=SC.shots.map((s,i)=>`<figure data-id="${h(s.id)}"><img src="${s.thumb}" alt="Page ${i+1}"><figcaption>Page ${i+1}<small>${h(s.state==='done'?`${s.n} lines read`:s.state==='reading'?'Reading…':s.state==='error'?s.msg:'Not read yet')}</small></figcaption>${SC.busy?'':'<button type="button" class="sx" aria-label="Remove page '+(i+1)+'">Remove</button>'}</figure>`).join('');
   const nw=SC.shots.filter(s=>s.state!=='done').length;$('#scRead').disabled=!can||SC.busy||!nw;$('#scRead').textContent=nw>1?`Read ${nw} pages`:nw?'Read 1 page':'Read pages';$('#scStop').hidden=!SC.busy;
   $('#scRev').hidden=!SC.rows.length;if(!SC.rows.length)return;scSummary();if(busyIn('#scB')){dirty.scB=1;return}
   const K=knownSkus(),rows=SC.only?SC.rows.filter(r=>scIssues(r,K).length):SC.rows;
-  $('#scB').innerHTML=rows.map(r=>{const c=scCrop(r);return`<tr data-id="${h(r.id)}"><td>${r.p?`Page ${r.p}`:'Added'}</td><td>${c?`<button type="button" class="crop" aria-label="Show this line on the photo"><img src="${c}" alt=""></button>`:'<span class="muted">—</span>'}</td>
-    <td><input class="ssku" inputmode="numeric" aria-label="Item number" value="${h(r.sku)}"></td><td class="snm">${h(scName(r.sku))}</td><td class="n"><input class="qty sqty" inputmode="numeric" aria-label="Quantity" value="${r.qty??''}"></td>
-    <td class="sst">${scStatus(r,K)}</td><td><div class="acts"><button type="button" class="w" data-del="1" aria-label="Delete this line">Delete</button></div></td></tr>`}).join('')||'<tr><td colspan="7" class="empty">Nothing left to check.</td></tr>'}
+  $('#scB').innerHTML=rows.map(r=>{const c=scCrop(r);return`<tr data-id="${h(r.id)}"><td>${r.p?`Page ${r.p}${r.no?`<small>line ${r.no}</small>`:''}`:'Added'}</td><td>${c?`<button type="button" class="crop" aria-label="Show this line on the photo"><img src="${c}" alt=""></button>`:'<span class="muted">—</span>'}</td>
+    <td><input class="ssku" inputmode="numeric" aria-label="Item number" value="${h(r.sku)}"></td><td class="snm">${h(scName(r.sku))}</td>
+    <td class="n"><input class="qty sn" data-f="ctn" inputmode="numeric" aria-label="Cartons" value="${r.ctn??''}"></td><td class="n"><input class="qty sn" data-f="pack" inputmode="numeric" aria-label="Pieces per carton" value="${r.pack??''}" placeholder="${r.ctn>0&&r.pack==null&&scStd(r.sku)?scStd(r.sku):''}"></td><td class="n"><input class="qty sn" data-f="loose" inputmode="numeric" aria-label="Loose pieces" value="${r.loose??''}"></td><td class="n stt"><b>${scQty(r)==null?'—':fn(scQty(r))}</b></td>
+    <td class="sst">${scStatus(r,K)}</td><td><div class="acts"><button type="button" class="w" data-del="1" aria-label="Delete this line">Delete</button></div></td></tr>`}).join('')||'<tr><td colspan="10" class="empty">Nothing left to check.</td></tr>'}
 const scRowOf=el=>SC.rows.find(r=>r.id===el.closest('tr')?.dataset.id);
-const scTouch=tr=>{const r=SC.rows.find(x=>x.id===tr.dataset.id),K=knownSkus();tr.querySelector('.sst').innerHTML=scStatus(r,K);tr.querySelector('.snm').textContent=scName(r.sku);scSave();scSummary()};
+const scTouch=tr=>{const r=SC.rows.find(x=>x.id===tr.dataset.id),K=knownSkus();tr.querySelector('.sst').innerHTML=scStatus(r,K);tr.querySelector('.snm').textContent=scName(r.sku);tr.querySelector('.stt').innerHTML=`<b>${scQty(r)==null?'—':fn(scQty(r))}</b>`;scSave();scSummary()};
 $('#scB').addEventListener('input',e=>{const r=scRowOf(e.target);if(!r)return;e.target.value=e.target.value.replace(/[٠-٩]/g,d=>AR.indexOf(d)).replace(/[^0-9]/g,'');
-  if(e.target.classList.contains('ssku'))r.sku=e.target.value;else r.qty=e.target.value===''?null:+e.target.value;r.ok=true;scTouch(e.target.closest('tr'))});
+  if(e.target.classList.contains('ssku'))r.sku=e.target.value;else r[e.target.dataset.f]=e.target.value===''?null:+e.target.value;r.ok=true;scTouch(e.target.closest('tr'))});
 $('#scB').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const r=scRowOf(b),tr=b.closest('tr');if(!r)return;
   if(b.dataset.ok){r.ok=true;scTouch(tr);if(SC.only)renderScan()}
   else if(b.dataset.use){r.sku=b.dataset.use;r.ok=true;tr.querySelector('.ssku').value=r.sku;scTouch(tr)}
   else if(b.dataset.del){SC.rows=SC.rows.filter(x=>x!==r);scSave();renderScan()}
   else if(b.classList.contains('crop')){const s=SC.shots.find(x=>x.id===r.shot);if(s)form(`Page ${r.p}: item ${r.sku||'?'}`,`<div class="shot"><img src="${s.full}" alt="Photo of page ${r.p}"><i style="top:${(r.y*100).toFixed(1)}%"></i></div>`,'Close');setTimeout(()=>$('#dform .shot i')?.scrollIntoView({block:'center'}),60)}});
 $('#scOnly').addEventListener('change',e=>{SC.only=e.target.checked;renderScan()});
-$('#scAdd').addEventListener('click',()=>{SC.rows.push({id:'r'+(++SC.n)+Date.now().toString(36),shot:'',p:0,sku:'',qty:null,y:0,why:[],ok:true});scSave();SC.only=false;$('#scOnly').checked=false;renderScan();$('#scB tr:last-child .ssku')?.focus()});
+$('#scAdd').addEventListener('click',()=>{SC.rows.push({id:'r'+(++SC.n)+Date.now().toString(36),shot:'',p:0,sku:'',ctn:null,pack:null,loose:null,y:0,why:[],ok:true});scSave();SC.only=false;$('#scOnly').checked=false;renderScan();$('#scB tr:last-child .ssku')?.focus()});
 $('#scClear').addEventListener('click',async()=>{if(!await ask('Start the scan over?','The photos and the sheet read from them are cleared. Your saved stock is not touched.','Start over'))return;SC.rows=[];SC.shots=[];scSave();renderScan()});
-const scSheet=()=>[['ITEM#','DESCRIPTION','QTY','PAGE'],...SC.rows.map(r=>[r.sku,scName(r.sku),r.qty??'',r.p||''])];
+const scSheet=()=>[['ITEM#','DESCRIPTION','CARTONS','PACK','LOOSE PCS','TOTAL PCS','PAGE','LINE'],...SC.rows.map(r=>[r.sku,scName(r.sku),r.ctn??'',r.ctn>0?scPack(r)??'':r.pack??'',r.loose??'',scQty(r)??'',r.p||'',r.no||''])];
 $('#scCopy').addEventListener('click',()=>{const t=scSheet().map(r=>r.join('\t')).join('\n');Promise.resolve().then(()=>navigator.clipboard.writeText(t)).then(()=>toast('Sheet copied — paste it into Excel.')).catch(()=>showText('Copy this sheet',t))});
 $('#scCsv').addEventListener('click',async()=>{if(!dl)return toast('Download is not available here — use Copy sheet instead.');const q=v=>`"${String(v).replace(/"/g,'""')}"`;
   try{await dl.save({filename:`stock-count-${new Date().toISOString().slice(0,10)}.csv`,data:'﻿'+scSheet().map(r=>r.map(q).join(',')).join('\r\n')})}catch(e){if(e?.code!=='declined')toast('Download is not available here — use Copy sheet instead.')}});
@@ -837,7 +857,7 @@ async function scRead(){if(SC.busy||!sampler)return;SC.busy=true;SC.ctl=new Abor
     catch(e){const c=e?.code;s.state='error';s.msg=SCERR[c]||'Could not read this page. Press Read to try again.';if(['cancelled','not_granted','rate_limited','session_expired','sampling_disabled','not_declared','images_unavailable'].includes(c))stop=true}}
   SC.busy=false;SC.ctl=null;const bad=SC.shots.filter(s=>s.state==='error');$('#scProg').textContent=bad.length?bad[0].msg:SC.rows.length?'Done. Check the sheet below against your pages.':'';renderScan();if(SC.rows.length&&!bad.length)$('#scRev').scrollIntoView({behavior:'smooth',block:'start'})}
 $('#scRead').addEventListener('click',scRead);$('#scStop').addEventListener('click',()=>SC.ctl?.abort());
-$('#scGo').addEventListener('click',async()=>{if(scTodo().length||!SC.rows.length)return;const rep=$('#scRep').checked,add={};for(const r of SC.rows)add[r.sku]=(add[r.sku]||0)+r.qty;const n=Object.keys(add).length;
+$('#scGo').addEventListener('click',async()=>{if(scTodo().length||!SC.rows.length)return;const rep=$('#scRep').checked,add={};for(const r of SC.rows)add[r.sku]=(add[r.sku]||0)+scQty(r);const n=Object.keys(add).length;
   if(!await ask(rep?'Replace all my stock with this count?':`Save ${fn(n)} items to my stock?`,rep?`Every item not on these pages is set to zero. ${fn(n)} items, ${fn(Object.values(add).reduce((a,b)=>a+b,0))} pcs.`:`${fn(Object.values(add).reduce((a,b)=>a+b,0))} pcs. Items not on these pages keep the stock they have now.`,'Save'))return;
   const d={...clone(S.stock),qty:{...(rep?{}:clone(S.stock.qty)),...add}};S.stock=d;await replace('app/stock',d);SC.rows=[];SC.shots=[];scSave();go('stock');toast(`Stock saved for ${fn(n)} items from your scan.`)});
 
