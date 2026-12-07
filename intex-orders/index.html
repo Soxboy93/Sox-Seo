@@ -259,10 +259,11 @@ const itemIn=(s,k)=>itemsOf(s)[k]||null;
 const anyItem=k=>{for(const s of sorted()){const i=S.pls[s.id]?.items?.[k];if(i)return i}return null};
 const priceOf=(s,k)=>s?.prices?.[k]!=null?s.prices[k]:(itemIn(s,k)?.price||0);
 const nameOf=(s,k)=>itemIn(s,k)?.name||s?.names?.[k]||anyItem(k)?.name||S.seasons.find(x=>x.names?.[k])?.names[k]||'Not in price list';
-const ctnOf=(s,k)=>Math.max(1,itemIn(s,k)?.ctn||anyItem(k)?.ctn||1);
+const ctnOf=(s,k)=>Math.max(1,itemIn(s,k)?.ctn||s?.packs?.[k]?.ctn||anyItem(k)?.ctn||1);
+const cbmOf=(s,k)=>itemIn(s,k)?.cbm||s?.packs?.[k]?.cbm||anyItem(k)?.cbm||0;
 const catKey=i=>i?(i.cat||'Other'):'Not in this season’s price list';
 const cmpIn=s=>(ka,kb)=>{const a=itemIn(s,ka),b=itemIn(s,kb),pa=a?.pos,pb=b?.pos;if(pa!=null&&pb!=null)return pa-pb;if(pa!=null)return -1;if(pb!=null)return 1;return catKey(a).localeCompare(catKey(b))||String(ka).localeCompare(String(kb),undefined,{numeric:true})};
-function totals(s){let n=0,pcs=0,val=0,ctn=0,cbm=0,kg=0;if(s)for(const[k,q]of Object.entries(s.lines||{})){if(!(q>0))continue;const c=Math.ceil(q/ctnOf(s,k)),it=itemIn(s,k)||anyItem(k);n++;pcs+=q;val+=q*priceOf(s,k);ctn+=c;cbm+=c*(it?.cbm||0);kg+=c*(it?.kg||0)}return{n,pcs,val,ctn,cbm,kg}}
+function totals(s){let n=0,pcs=0,val=0,ctn=0,cbm=0,kg=0;if(s)for(const[k,q]of Object.entries(s.lines||{})){if(!(q>0))continue;const c=Math.ceil(q/ctnOf(s,k)),it=itemIn(s,k)||anyItem(k);n++;pcs+=q;val+=q*priceOf(s,k);ctn+=c;cbm+=c*cbmOf(s,k);kg+=c*(it?.kg||0)}return{n,pcs,val,ctn,cbm,kg}}
 const catList=s=>{const its=itemsOf(s),m=new Set();for(const k of Object.keys(its).sort(cmpIn(s)))m.add(catKey(its[k]));return[...m]};
 const allCats=()=>{const m=new Set();for(const p of Object.values(S.pls))for(const i of Object.values(p.items||{}))m.add(i.cat||'Other');return[...m].sort()};
 const sugOf=(k,ref,t)=>{const last=ref?.lines?.[k]||0;const need=last-(S.stock.qty[k]||0);if(need<=0)return 0;const c=ctnOf(t,k);return Math.ceil(need/c)*c};
@@ -479,12 +480,12 @@ const FIELDS={
   price:[['sku',SKU],['suf',/^suffix|^variant/i],['fcfs',/^fcfs$/i],['kg',/kg/i],['lb',/\blb|\bwt\b|weight/i],['cbm',/cbm|m3|m³|volume/i],['cuft',/cube|cuft|cbft|cu\.? ?ft/i],
     ['price',/^(?!total|order).*(cost|price|fob|rate|usd|us\$)/i],['ctn',/^std|pcs.*(ctn|carton|box)|(ctn|carton) ?(qty|pcs|size)|^pack|inner|per (ctn|carton)/i],['size',/size|dimension/i],['cat',/^(cat|categ|group|family|range)/i],['name',/name|desc|product|title/i],['page',/^page$/i]],
   stock:[['sku',SKU],['suf',/^suffix/i],['qty',/qty|quant|stock|hand|pcs|units|balance|available/i],['name',/name|desc|product/i]],
-  order:[['sku',SKU],['suf',/^suffix/i],['qtyC',/(qty|order).*(ctn|carton)/i],['qty',/qty|quant|order|pcs|units|amount/i],['ctn',/^std|pcs.*(ctn|carton)|^pack|inner/i],['price',/^(?!total).*(cost|price|fob|rate)/i],['size',/size/i],['name',/name|desc|product/i]]};
+  order:[['sku',SKU],['suf',/^suffix/i],['cuft',/cube|cuft|cbft|cu\.? ?ft/i],['cbm',/^(total )?(cbm|m3|m³)/i],['qtyC',/(qty|order).*(ctn|carton)|^(ctn|carton)s? ?qty/i],['qty',/qty|quant|order|pcs|units|amount/i],['ctn',/^std|pcs.*(ctn|carton)|^pack|inner/i],['price',/^(?!total).*(cost|price|fob|rate)/i],['size',/size/i],['name',/name|desc|product/i]]};
 const POS={price:['sku','name','cat','price','ctn','cbm'],stock:['sku','qty'],order:['sku','qty','price']};
 const LBL={sku:'Item #',suf:'Suffix',name:'Description',size:'Size',cat:'Category',price:'Cost each',ctn:'Std pack',cbm:'m³ / ctn',kg:'kg / ctn',fcfs:'FCFS',qty:'Qty (pcs)',qtyC:'Qty (ctn)'};
 const HELP={price:'Each season has its own price list. Upload the Intex price list for that season exactly as it comes: the header row is found wherever it is, section headings become categories, extra description lines are joined to their item, and yellow first-come-first-served rows are flagged. The season is picked from the year in the list’s title; change it if needed.',
   stock:'Columns: item # (SKU) and quantity in stock, in pieces. Merge updates only the items in your file.',
-  order:'Columns: item # and quantity ordered, in pieces (or cartons, multiplied by the std pack). Works with Intex’s Order Entry Program sheet and with a price list whose ORDER EACH column is filled in.'};
+  order:'Columns: item # and quantity ordered, in pieces (or cartons, multiplied by the std pack). Works with Intex’s order acknowledgement PDF (O/A), the Order Entry Program sheet, and a price list whose ORDER EACH column is filled in. The prices on the order are kept with the season. Each O/A is remembered, so importing the same O/A again updates its lines instead of adding them twice.'};
 const im=()=>document.querySelector('input[name=im]:checked').value;
 const cell=(r,i)=>i==null?'':String(r[i]??'').trim();
 const tidyHead=s=>{let t=s.replace(/\s+/g,' ').trim(),pk='';const m=t.match(/^(.*\S)\s*\(([^()]*)\)$/);if(m){t=m[1];pk=m[2].trim()}return{t:t.replace(/([A-Za-z])TM\b/g,'$1™'),pk}};
@@ -499,7 +500,11 @@ function findHeader(rows,mode){const F=FIELDS[mode];let best=null;
     if(map.sku!=null&&need&&hits>=2&&(!best||hits>best.hits))best={r,map,hits}}
   return best}
 function records(rows,mode,s){const hd=findHeader(rows,mode),meta={};let map,body;
-  if(hd){map=hd.map;body=rows.slice(hd.r+1);for(const r of rows.slice(0,hd.r))for(const c of r){if(!meta.title&&/price ?list/i.test(c))meta.title=c;if(!meta.eff&&/^effective/i.test(c))meta.eff=c}}
+  if(hd){map=hd.map;body=rows.slice(hd.r+1);for(const r of rows.slice(0,hd.r))for(const c of r){if(!meta.title&&/price ?list/i.test(c))meta.title=c;if(!meta.eff&&/^effective/i.test(c))meta.eff=c}
+    const top=rows.slice(0,hd.r).map(r=>r.join(' ')).join('\n'),g=re=>(top.match(re)||[])[1]||'';
+    meta.oa=g(/O\/A\s*#\s*:?\s*([\w-]*\d[\w-]*)/i);meta.po=g(/(?:ORDER\/CONTRACT NO\.?|P\/O\s*#)\s*:?\s*(\w*\d\w*)/i);
+    const d=top.match(/(?:RE?QU?E?ST|REQUEST)\s*SHIP\s*DATE\s*:?\s*(\d\d)\.(\d\d)\.(\d\d)/i)||top.match(/ORDER\s*DATE\s*:?\s*(\d\d)\.(\d\d)\.(\d\d)/i);
+    meta.year=d?'20'+d[1]:yearOf((top.match(/DELIVERY[^\n]*/i)||[''])[0]);meta.odate=g(/ORDER\s*DATE\s*:?\s*([\d.]+)/i)}
   else{map={};POS[mode].forEach((f,i)=>map[f]=i);body=rows}
   const recs=[];let cat='',pk='',last=null,pos=0;
   for(const r of body){const sku=normSku(cell(r,map.sku));
@@ -508,9 +513,10 @@ function records(rows,mode,s){const hd=findHeader(rows,mode),meta={};let map,bod
       if(map.size){const v=map.size.map(i=>cell(r,i)).filter(Boolean);o.size=v.find(x=>/\d\s*(cm|mm|m)\b|\dm\b|\dm[x×]/i.test(x))||v[v.length-1]||'';o.sizeIn=v.find(x=>x!==o.size&&/["”]/.test(x))||''}
       if(mode==='price'){if(!o.cat&&cat){o.cat=cat;o.pk=pk}o.pos=++pos}
       recs.push(o);last=o;continue}
-    if(mode!=='price')continue;
+    if(mode==='stock')continue;
     const filled=r.map((c,i)=>[c,i]).filter(x=>x[0]!=='');if(!filled.length)continue;
-    if(filled.length===1&&last&&map.name!=null&&filled[0][1]>=map.name){last.name=(last.name+' '+filled[0][0]).replace(/\s+/g,' ');continue}
+    if(filled.length===1&&last&&map.name!=null&&filled[0][1]>=map.name&&(mode==='price'||last.name&&!/total|amount|^sum\b/i.test(filled[0][0]))&&(map.name>(map.sku??-1)||filled[0][1]<(map.sku??99))){last.name=(last.name+' '+filled[0][0]).replace(/\s+/g,' ');continue}
+    if(mode!=='price')continue;
     if(filled.length<=2&&!/^[\d.,\s$]+$/.test(filled[0][0])&&filled[0][1]<(map.name??99)){const H=tidyHead(filled[0][0]);cat=H.t;pk=H.pk}}
   if(mode==='order')for(const o of recs){const q=o.qty!==''&&o.qty!=null?num(o.qty):o.qtyC?num(o.qtyC)*(num(o.ctn)||ctnOf(s,o.sku)):0;o.q=Math.round(q)}
   return{recs:mode==='order'?recs.filter(o=>o.q>0):mode==='stock'?recs.filter(o=>o.qty!==''):recs,map,header:!!hd,meta}}
@@ -520,15 +526,15 @@ function toItem(o,e={}){const it={sku:o.sku,name:(o.name||'').replace(/\s+/g,' '
   for(const k in opt){const v=opt[k];if(v!==''&&v!=null&&v!==0)it[k]=v;else if(e[k]!=null&&e[k]!==''&&!['fcfs','pos','pk'].includes(k))it[k]=e[k]}return it}
 let parsed=null,book=null;
 function renderImport(){const m=im();$('#ihelp').textContent=HELP[m];$('#iseason').hidden=m==='stock';$('#irep').closest('.tools').hidden=false;
-  $('#irepL').textContent=m==='price'?'Replace this season’s price list (otherwise merge into it)':m==='order'?'Replace this season’s order lines (otherwise add to them)':'Replace all stock (otherwise update only these items)';
+  $('#irepL').textContent=m==='price'?'Replace this season’s price list (otherwise merge into it)':m==='order'?'Replace this season’s whole order (otherwise add these lines to it)':'Replace all stock (otherwise update only these items)';
   const L=sorted(),sel=$('#iS');opts(sel,L,null,null,s=>s.name+(m==='price'?(ownPL(s)?' (has a price list)':' (no price list)'):''));sel.insertAdjacentHTML('afterbegin','<option value="__new">New season…</option>');
   sel.value=ui.is&&(ui.is==='__new'||season(ui.is))?ui.is:(L[0]?.id||'__new');
   $('#iName').hidden=$('#iSt').hidden=m==='stock'||sel.value!=='__new';if(ui.iName!=null)$('#iName').value=ui.iName;if(ui.iSt)$('#iSt').value=ui.iSt;preview()}
-function guessSeason(meta){if(ui.isPicked)return;const y=yearOf(meta.title)||yearOf(book?.file);if(!y)return;const s=sorted().find(x=>yearOf(x.name)===y);
+function guessSeason(meta){if(ui.isPicked)return;const y=meta.year||yearOf(meta.title)||yearOf(book?.file);if(!y)return;const s=sorted().find(x=>yearOf(x.name)===y);
   if(s)ui.is=s.id;else{ui.is='__new';ui.iName=`Season ${y}`;ui.iSt=+y>new Date().getFullYear()?'draft':'received'}
   const sel=$('#iS');sel.value=ui.is;$('#iName').hidden=$('#iSt').hidden=ui.is!=='__new';if(ui.is==='__new'){$('#iName').value=ui.iName;$('#iSt').value=ui.iSt}}
 function preview(){const m=im(),raw=$('#itxt').value,rows=raw.trim()?parse(raw):[];if(!rows.length){parsed=null;$('#iprev').hidden=true;$('#ido').disabled=true;$('#isum').textContent='';return}
-  const{recs,header,meta}=records(rows,m,season(ui.is));parsed={m,recs,meta};if(m==='price')guessSeason(meta);
+  const{recs,header,meta}=records(rows,m,season(ui.is));parsed={m,recs,meta};if(m!=='stock')guessSeason(meta);
   const tgt=$('#iS').value==='__new'?null:season($('#iS').value);
   const fs=['sku','suf','name','size','cat','price','ctn','cbm','kg','fcfs','qty','qtyC'].filter(f=>recs.some(o=>o[f]!=null&&o[f]!==''&&(f!=='fcfs'||o.fcfs)));
   $('#iprev').hidden=false;$('#ipH').innerHTML='<tr>'+fs.map(f=>`<th${['price','ctn','cbm','kg','qty','qtyC'].includes(f)?' class="n"':''}>${h(LBL[f])}</th>`).join('')+'</tr>';
@@ -536,7 +542,13 @@ function preview(){const m=im(),raw=$('#itxt').value,rows=raw.trim()?parse(raw):
   const parts=[`${fn(recs.length)} ${m==='price'?'product':'row'}${recs.length===1?'':'s'} ready${recs.length>8?' (first 8 shown)':''}`];
   if(m==='price'){const nc=new Set(recs.map(o=>o.cat||'')).size,fc=recs.filter(o=>/^(y|yes|1|true|x)$/i.test(o.fcfs||'')).length;if(nc>1)parts.push(`${nc} categories`);if(fc)parts.push(`${fc} first come, first served`);if(meta.title)parts.push(meta.title);if(meta.eff)parts.push(meta.eff);
     if(tgt&&ownPL(tgt))parts.push(`${tgt.name} already has a price list (${plLabel(ownPL(tgt))}): it will be ${$('#irep').checked?'replaced':'merged'}`)}
-  if(m==='order'){parts.push(`${fn(recs.reduce((a,o)=>a+o.q,0))} pcs`);const its=tgt?itemsOf(tgt):{},unk=recs.filter(o=>!its[o.sku]).length;if(unk&&tgt)parts.push(`${unk} item${unk>1?'s':''} not in ${tgt.name}’s price list (kept anyway)`)}
+  if(m==='order'){if(meta.oa)parts.unshift(`Intex order acknowledgement O/A ${meta.oa}${meta.po?` (P/O ${meta.po})`:''}`);parts.push(`${fn(recs.reduce((a,o)=>a+o.q,0))} pcs`);
+    const val=recs.reduce((a,o)=>a+o.q*(num(o.price)||0),0);if(val)parts.push(money(val));
+    if(tgt&&meta.oa&&ui.repFor!==tgt.id+'|'+meta.oa){ui.repFor=tgt.id+'|'+meta.oa;$('#irep').checked=Object.values(tgt.lines||{}).some(q=>q>0)&&!Object.keys(tgt.oas||{}).length}
+    if(tgt&&meta.oa&&tgt.oas?.[meta.oa]&&!$('#irep').checked)parts.push(`O/A ${meta.oa} is already in ${tgt.name}: its lines will be updated, not added twice`);
+    else if(tgt){const n=Object.values(tgt.lines||{}).filter(q=>q>0).length,oas=Object.keys(tgt.oas||{});
+      if(n&&$('#irep').checked)parts.push(`${tgt.name}’s ${fn(n)} existing order line${n>1?'s':''} will be replaced by this order`);
+      else if(n)parts.push(meta.oa?`will be added to ${tgt.name}’s order${oas.length?` (already has O/A ${oas.join(', ')})`:''}`:`${tgt.name} already has ${fn(n)} order line${n>1?'s':''}: items in this file overwrite theirs`)}const its=tgt?itemsOf(tgt):{},unk=recs.filter(o=>!its[o.sku]).length;if(unk&&tgt)parts.push(`${unk} item${unk>1?'s':''} not in ${tgt.name}’s price list (kept anyway)`)}
   if(m==='stock'){const unk=recs.filter(o=>!anyItem(o.sku)).length;if(unk)parts.push(`${unk} item${unk>1?'s':''} not in any price list (kept anyway)`)}
   parts.push(header?'columns matched by header':'no header found: columns read in order');
   $('#isum').textContent=parts.join(' · ');$('#ido').disabled=!recs.length||!canWrite}
@@ -550,36 +562,52 @@ const PDFJS='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
 const loadPDF=async()=>{await loadScript(PDFJS);await loadScript(PDFW);const L=window.pdfjsLib;L.GlobalWorkerOptions.workerSrc=PDFW;return L};
 /* PDF: rebuild table rows from text positions; columns come from the header row (which may span 2-3 lines) */
 async function pdfText(L,buf,progress){const doc=await L.getDocument({data:buf,isEvalSupported:false}).promise,out=[],HDR=/desc|name|price|cost|qty|quant|pack|each/i;let cols=null,headOut=false;
-  for(let p=1;p<=doc.numPages;p++){progress(p,doc.numPages);const tc=await(await doc.getPage(p)).getTextContent();
-    const its=tc.items.filter(i=>i.str&&i.str.trim()).map(i=>({s:i.str.replace(/\s+/g,' ').trim(),x:i.transform[4],y:i.transform[5],w:i.width||0,h:Math.abs(i.transform[3])||Math.abs(i.transform[0])||8}));
+  for(let p=1;p<=doc.numPages;p++){progress(p,doc.numPages);const tc=await(await doc.getPage(p)).getTextContent(),its=[];
+    for(const i of tc.items){if(!i.str||!i.str.trim())continue;const x=i.transform[4],y=i.transform[5],w=i.width||0,h=Math.abs(i.transform[3])||Math.abs(i.transform[0])||8;
+      /* fixed-width reports (like Intex order acknowledgements) put a whole line in one piece, padded with spaces: split it into words at their character positions */
+      if(/\S\s{2,}\S/.test(i.str)&&w){const cw=w/i.str.length;for(const m of i.str.matchAll(/\S+/g))its.push({s:m[0],x:x+m.index*cw,y,w:m[0].length*cw,h,mono:1})}
+      else its.push({s:i.str.replace(/\s+/g,' ').trim(),x,y,w,h})}
     its.sort((a,b)=>b.y-a.y||a.x-b.x);const lines=[];
     for(const it of its){const l=lines.find(l=>Math.abs(l.y-it.y)<=Math.max(2,it.h*0.45));if(l)l.items.push(it);else lines.push({y:it.y,h:it.h,items:[it]})}
     lines.sort((a,b)=>b.y-a.y);
     /* join text pieces into runs; with known columns, never join across the left edge of a column heading */
     const mk=(l,B=[])=>{const runs=[];for(const it of l.items){const r=runs[runs.length-1],gap=r?it.x-(r.x+r.w):1e9;
-      if(r&&gap<it.h*0.3&&!(gap>0.3&&B.some(b=>it.x>=b-1.5&&r.x+r.w<=b+1.5))){r.s+=(gap>it.h*0.1?' ':'')+it.s;r.w=it.x+it.w-r.x}else runs.push({s:it.s,x:it.x,w:it.w})}return runs};
+      if(r&&gap<it.h*(it.mono?0.75:0.3)&&!(gap>0.3&&B.some(b=>it.x>=b-1.5&&r.x+r.w<=b+1.5))){r.s+=(gap>it.h*0.1?' ':'')+it.s;r.w=it.x+it.w-r.x}else runs.push({s:it.s,x:it.x,w:it.w})}return runs};
     for(const l of lines){l.items.sort((a,b)=>a.x-b.x);l.runs=mk(l)}
+    const dashes=l=>{if(!l.items.every(it=>/^[-=_ ]+$/.test(it.s)))return[];const g=[];for(const it of l.items){const cw=it.w/it.s.length;for(const m of it.s.matchAll(/[-=_]{3,}/g))g.push({x0:it.x+m.index*cw,x1:it.x+(m.index+m[0].length)*cw})}return g};
     const hi=lines.findIndex(l=>l.runs.some(r=>SKU.test(r.s))&&l.runs.some(r=>HDR.test(r.s)));let start=0;
-    if(hi>=0){const H=[lines[hi]];for(const j of[hi-1,hi+1,hi-2,hi+2]){const n=lines[j];if(!n)continue;const near=H.some(x=>Math.abs(x.y-n.y)<x.h*2.4);
-        if(near&&n.runs.length>=2&&n.runs.every(r=>!/^[\d.,$\/-]+$/.test(r.s))&&!n.runs.some(r=>SKU.test(r.s)&&j!==hi))H.push(n)}
-      H.sort((a,b)=>b.y-a.y);const cl=[];
-      for(const l of H)for(const r of l.runs){const c=cl.find(c=>r.x<=c.x1+2&&r.x+r.w>=c.x0-2);if(c){c.t.push(r.s);c.x0=Math.min(c.x0,r.x);c.x1=Math.max(c.x1,r.x+r.w)}else cl.push({t:[r.s],x0:r.x,x1:r.x+r.w})}
-      cl.sort((a,b)=>a.x0-b.x0);cols=cl.map(c=>({t:c.t.join(' '),m:(c.x0+c.x1)/2,x0:c.x0}));
-      if(p===1)for(const l of lines.slice(0,hi))if(!H.includes(l))out.push(l.runs.map(r=>r.s).join('\t'));
-      if(!headOut){out.push(cols.map(c=>c.t).join('\t'));headOut=true}start=hi+1;lines.forEach((l,i)=>{if(H.includes(l)&&i>hi)l.skip=1})}
-    const rows=[],si=cols?cols.findIndex(c=>SKU.test(c.t)):-1;
+    if(hi>=0){const H=[lines[hi]];let dash=null;
+      for(const j of[hi+1,hi-1,hi+2,hi-2]){const n=lines[j];if(!n)continue;const near=H.some(x=>Math.abs(x.y-n.y)<x.h*2.4);if(!near)continue;
+        if(!dash&&j>hi){const g=dashes(n);if(g.length>=2){dash=n;dash.g=g;continue}}
+        if(n.runs.length>=2&&n.runs.every(r=>!/^[\d.,$\/-]+$/.test(r.s))&&!n.runs.some(r=>SKU.test(r.s)&&j!==hi))H.push(n)}
+      H.sort((a,b)=>b.y-a.y);
+      if(dash){/* a ruled line of dashes under the heading gives the exact column edges */
+        const g=dash.g.map(r=>({x0:r.x0,x1:r.x1,t:[]}));
+        const words=l=>l.items.flatMap(it=>{const cw=it.w/it.s.length;return[...it.s.matchAll(/\S+/g)].map(m=>({s:m[0],x:it.x+m.index*cw,w:m[0].length*cw}))});
+        for(const l of H)for(const wd of words(l)){const c=wd.x+wd.w/2;let best=g[0],bd=1e9;for(const x of g){const d=c<x.x0?x.x0-c:c>x.x1?c-x.x1:0;if(d<bd){bd=d;best=x}}best.t.push(wd.s)}
+        cols=g.map((c,k)=>({t:c.t.join(' '),m:(c.x0+c.x1)/2,x0:c.x0,b:g[k+1]?(c.x1+g[k+1].x0)/2:1e9}))}
+      else{const cl=[];
+        for(const l of H)for(const r of l.runs){const c=cl.find(c=>r.x<=c.x1+2&&r.x+r.w>=c.x0-2);if(c){c.t.push(r.s);c.x0=Math.min(c.x0,r.x);c.x1=Math.max(c.x1,r.x+r.w)}else cl.push({t:[r.s],x0:r.x,x1:r.x+r.w})}
+        cl.sort((a,b)=>a.x0-b.x0);cols=cl.map((c,k)=>({t:c.t.join(' '),m:(c.x0+c.x1)/2,x0:c.x0}));cols.forEach((c,k)=>c.b=cols[k+1]?(c.m+cols[k+1].m)/2:1e9)}
+      /* keep the lines above the first table heading (title, dates, order numbers); pages before it are cover pages */
+      if(!headOut){for(const l of lines.slice(Math.max(0,hi-40),hi))if(!H.includes(l))out.push(l.runs.map(r=>r.s).join('\t'));out.push(cols.map(c=>c.t).join('\t'));headOut=true}
+      start=hi+1;lines.forEach((l,i)=>{if((H.includes(l)||l===dash)&&i>hi)l.skip=1})}
+    if(!cols)continue;
+    const rows=[],si=cols.findIndex(c=>SKU.test(c.t));
     for(const l of lines.slice(start)){if(l.skip)continue;const all=l.runs.map(r=>r.s).join(' ');
-      if(l.runs.length<=3&&/\bpage\s*\d+(\s*(of|\/)\s*\d+)?\s*$/i.test(all))continue;
-      if(!cols){out.push(l.runs.map(r=>r.s).join('\t'));continue}
+      if(l.runs.length<=3&&/\bpage\s*:?\s*\d+(\s*(of|\/)\s*\d+)?\s*$/i.test(all))continue;if(l.items.every(it=>/^[-=_ ]+$/.test(it.s)))continue;
       l.runs=mk(l,cols.slice(1).map(c=>c.x0));
-      const cells=cols.map(()=>'');for(const r of l.runs){const key=r.x+Math.min(r.w/2,40);let k=0;while(k<cols.length-1&&key>(cols[k].m+cols[k+1].m)/2)k++;cells[k]+=(cells[k]?' ':'')+r.s}
+      const cells=cols.map(()=>'');for(const r of l.runs){const key=r.x+Math.min(r.w/2,40);let k=0;while(k<cols.length-1&&key>cols[k].b)k++;cells[k]+=(cells[k]?' ':'')+r.s}
       rows.push({cells,y:l.y,h:l.h})}
     /* a tall row can put some of its cells on a line just above or below the item number: fold that line into the row when it only fills that row's empty cells */
     const isSku=r=>si>=0&&/^\d{3,}/.test(r.cells[si]);
     for(const r of rows){if(isSku(r))continue;
       const fit=o=>o!==r&&!o.gone&&isSku(o)&&Math.abs(o.y-r.y)<=Math.max(r.h,o.h)*2.2&&r.cells.every((c,k)=>!c||!o.cells[k]);
       const o=rows.filter(fit).sort((a,b)=>Math.abs(a.y-r.y)-Math.abs(b.y-r.y))[0];if(!o)continue;r.cells.forEach((c,k)=>{if(c)o.cells[k]=c});r.gone=1}
-    for(const r of rows)if(!r.gone)out.push(r.cells.map(c=>c.startsWith('"')?'"'+c.replace(/"/g,'""')+'"':c).join('\t'))}
+    /* the table ends at the last item on the page plus the lines right under it: totals, remarks and signatures below are dropped */
+    const live=rows.filter(r=>!r.gone);let end=-1;live.forEach((r,i)=>{if(isSku(r))end=i});
+    if(end<0)continue;while(end+1<live.length&&live[end].y-live[end+1].y<=Math.max(live[end].h,live[end+1].h)*2.4)end++;
+    for(const r of live.slice(0,end+1))out.push(r.cells.map(c=>c.startsWith('"')?'"'+c.replace(/"/g,'""')+'"':c).join('\t'))}
   return out.join('\n')}
 const isYellow=rgb=>{if(!rgb||rgb.length<6)return false;const x=rgb.slice(-6),r=parseInt(x.slice(0,2),16),g=parseInt(x.slice(2,4),16),b=parseInt(x.slice(4,6),16);return r>=224&&g>=224&&b<=176};
 function sheetText(X,ws){if(!ws||!ws['!ref'])return'';const R=X.utils.decode_range(ws['!ref']);
@@ -594,7 +622,9 @@ $('#isheet').addEventListener('change',e=>{if(!book)return;book.picked=true;show
 $('#ifile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;$('#isum').textContent='Reading '+f.name+'…';book=null;$('#isheet').hidden=true;if(!ui.isFromNav)ui.isPicked=false;
   try{if(/\.pdf$/i.test(f.name)){$('#isum').textContent='Loading the PDF reader…';const P=await loadPDF();
       const text=await pdfText(P,new Uint8Array(await f.arrayBuffer()),(i,n)=>{$('#isum').textContent=`Reading ${f.name}: page ${i} of ${n}…`});
-      if(!text.trim())throw new Error('empty');book={file:f.name,picked:true,pdf:true,sheets:[{n:'PDF',text}]};showSheet(0)}
+      if(!text.trim())throw new Error('empty');
+      if(/order acknowledg|order data sheet|\bO\/A\s*#/i.test(text)&&im()!=='order'){document.querySelector('input[name=im][value=order]').checked=true;$('#irep').checked=false;renderImport();toast('This is an Intex order acknowledgement, so it will be imported as an order.')}
+      book={file:f.name,picked:true,pdf:true,sheets:[{n:'PDF',text}]};showSheet(0)}
     else if(/\.xls[xm]?$/i.test(f.name)){$('#isum').textContent='Loading the Excel reader…';const X=await loadXL();$('#isum').textContent='Reading '+f.name+'…';
       const wb=X.read(await f.arrayBuffer(),{type:'array',cellStyles:true});book={file:f.name,picked:false,sheets:wb.SheetNames.map(n=>({n,text:sheetText(X,wb.Sheets[n])}))};
       $('#isheet').innerHTML=book.sheets.map((s,i)=>`<option value="${i}">Sheet: ${h(s.n)}</option>`).join('');$('#isheet').hidden=book.sheets.length<2;pickSheet()}
@@ -609,10 +639,13 @@ $('#ido').addEventListener('click',async()=>{if(!parsed)return;const{m,recs,meta
     const size=JSON.stringify(d).length;if(size>250000){$('#ido').disabled=false;return toast(`This price list is too large to save in one piece (${Math.round(size/1024)} KB). Split it into two files.`)}
     S.pls[s.id]=d;await replace('pricelists/'+s.id,d);ui.pl=s.id;toast(`${s.name}: price list saved, ${fn(Object.keys(items).length)} products.`)}
   if(m==='stock'){const qty=rep?{}:clone(S.stock.qty);for(const o of recs)qty[o.sku]=Math.max(0,Math.round(num(o.qty)));const d={...clone(S.stock),qty};S.stock=d;await replace('app/stock',d);toast(`Stock saved for ${recs.length} items.`)}
-  if(m==='order'){const s=await targetSeason();if(!s){$('#ido').disabled=false;return}const d={...clone(s)};delete d.id;if(rep){d.lines={};d.prices={};d.names={}}d.lines=d.lines||{};const seen={};
-    for(const o of recs){d.lines[o.sku]=(seen[o.sku]?d.lines[o.sku]:0)+o.q;seen[o.sku]=1;if(o.price!==''&&o.price!=null){(d.prices=d.prices||{})[o.sku]=num(o.price)}if(o.name){(d.names=d.names||{})[o.sku]=o.name+(o.size?' '+o.size:'')}}
-    d.updated=Date.now();Object.assign(s,d);await replace('seasons/'+s.id,d);toast(`${recs.length} lines saved to ${d.name}.`)}
-  ui.is=null;ui.isPicked=false;ui.iName=null;ui.iSt=null;$('#itxt').value='';$('#ifile').value='';book=null;$('#isheet').hidden=true;preview();render()});
+  if(m==='order'){const s=await targetSeason();if(!s){$('#ido').disabled=false;return}const d={...clone(s)};delete d.id;if(rep){d.lines={};d.prices={};d.names={};d.oas={}}d.lines=d.lines||{};const seen={};
+    const prev=meta.oa&&d.oas?.[meta.oa];if(prev)for(const[k,q]of Object.entries(prev.lines||{}))d.lines[k]=Math.max(0,(d.lines[k]||0)-q);
+    for(const o of recs){d.lines[o.sku]=(seen[o.sku]||meta.oa?d.lines[o.sku]||0:0)+o.q;seen[o.sku]=1;if(o.price!==''&&o.price!=null){(d.prices=d.prices||{})[o.sku]=num(o.price)}if(o.name){(d.names=d.names||{})[o.sku]=o.name+(o.size?' '+o.size:'')}}
+    for(const o of recs){const c=num(o.qtyC);if(!(c>0)||o.q%c)continue;const pk={ctn:o.q/c},v=o.cbm?num(o.cbm):o.cuft?num(o.cuft)*0.0283168:0;if(v)pk.cbm=+(v/c).toFixed(4);(d.packs=d.packs||{})[o.sku]=pk}
+    if(meta.oa){const ol={};for(const o of recs)ol[o.sku]=(ol[o.sku]||0)+o.q;(d.oas=d.oas||{})[meta.oa]={po:meta.po||'',date:meta.odate||'',file:src,lines:ol,imported:Date.now()}}
+    d.updated=Date.now();Object.assign(s,d);await replace('seasons/'+s.id,d);toast(`${recs.length} lines saved to ${d.name}${meta.oa?` from O/A ${meta.oa}`:''}.`)}
+  ui.is=null;ui.isPicked=false;ui.iName=null;ui.iSt=null;ui.repFor=null;$('#itxt').value='';$('#ifile').value='';book=null;$('#isheet').hidden=true;preview();render()});
 
 /* ---------- dialogs ---------- */
 const DEL={};
