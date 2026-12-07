@@ -72,6 +72,8 @@ tr.has td{background:color-mix(in srgb,var(--aqua) 9%,transparent)}
 .sug{min-height:34px;padding:4px 10px;font-weight:500;color:var(--band);border-color:transparent;background:var(--soft)}
 :root[data-theme=dark] .sug{color:#9cc3ff}
 .part{color:var(--coral);font-weight:600}
+.fc{background:#fff2a8;color:#5c4b00;border-radius:4px;padding:0 5px;font-size:12px;font-weight:600;white-space:nowrap}
+.pk{font-weight:400}
 .cat td{background:var(--bg);font-weight:600;font-size:13px;color:var(--mute)}
 .empty{padding:40px 20px;text-align:center;color:var(--mute)}
 .empty a{color:inherit;font-weight:600}
@@ -132,7 +134,8 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
       <div class="box" aria-hidden="true"><div class="load" id="load"></div><div class="door"></div><span class="blab" id="blab">0 m³</span></div>
       <div class="wheels" aria-hidden="true"><i></i><i></i></div>
       <div class="boxrow"><span id="boxTxt">Container load</span>
-        <select id="boxSel" aria-label="Container size" style="min-height:34px;padding:4px 8px;font-size:14px"><option value="68">40′ high cube · 68 m³</option><option value="58">40′ standard · 58 m³</option><option value="28">20′ standard · 28 m³</option></select></div>
+        <select id="boxSel" aria-label="Container size" style="min-height:34px;padding:4px 8px;font-size:14px"><option value="hq">40′ high cube · 65 m³ · 21 t</option><option value="c40">40′ standard · 56.6 m³ · 21 t</option><option value="c20">20′ standard · 26.9 m³ · 14 t</option></select></div>
+      <div class="boxrow"><span id="minTxt"></span></div>
     </div>
   </div>
 </div></header>
@@ -144,7 +147,7 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 
   <section id="v-order">
     <div class="tools">
-      <input class="grow" id="oq" type="search" placeholder="Search SKU or product" aria-label="Search products">
+      <input class="grow" id="oq" type="search" placeholder="Search item #, description or size" aria-label="Search products">
       <select id="ocat" aria-label="Category"></select>
       <span class="seg"><label><input type="checkbox" id="oonly"> Ordered only</label></span>
       <button id="fillSug" class="w" type="button">Fill suggested</button>
@@ -153,7 +156,7 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
     </div>
     <p class="muted" id="lockMsg" hidden>This order is no longer a draft, so quantities are locked. Set the status back to Draft to change them.</p>
     <div class="sheet"><div class="scroll"><table id="oT" style="min-width:820px">
-      <thead><tr><th>SKU</th><th>Product</th><th class="n">Unit price</th><th class="n">In stock</th><th class="n" id="refH">Last season</th><th class="n">Suggested</th><th class="n">Order pcs</th><th class="n">Cartons</th><th class="n">Line total</th></tr></thead>
+      <thead><tr><th>Item #</th><th>Description</th><th class="n">Cost each</th><th class="n">In stock</th><th class="n" id="refH">Last season</th><th class="n">Suggested</th><th class="n">Order pcs</th><th class="n">Cartons</th><th class="n">Line total</th></tr></thead>
       <tbody></tbody></table></div></div>
     <p class="muted">Suggested = the compared season's quantity minus what you have in stock, rounded up to full cartons. Click a suggestion to use it.</p>
   </section>
@@ -166,7 +169,7 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
         <div class="tools" style="margin:12px 0 0"><select id="cA" aria-label="First season"></select><span class="muted">vs</span><select id="cB" aria-label="Second season"></select></div>
         <div class="key"><span id="kA"></span><span class="b" id="kB"></span></div>
         <div class="cmp" id="cmp"></div></div>
-      <div class="card"><h2 style="font-size:19px">Biggest changes by SKU</h2><p class="muted" style="margin:4px 0 0">Pieces, same two seasons</p><div class="scroll"><table><thead><tr><th>SKU</th><th>Product</th><th class="n" id="dA">A</th><th class="n" id="dB">B</th><th class="n">Change</th></tr></thead><tbody id="dT"></tbody></table></div></div>
+      <div class="card"><h2 style="font-size:19px">Biggest changes by item</h2><p class="muted" style="margin:4px 0 0">Pieces, same two seasons</p><div class="scroll"><table><thead><tr><th>Item #</th><th>Description</th><th class="n" id="dA">A</th><th class="n" id="dB">B</th><th class="n">Change</th></tr></thead><tbody id="dT"></tbody></table></div></div>
     </div>
   </section>
 
@@ -174,14 +177,15 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
     <div class="tools"><h2 class="grow">Price list</h2>
       <label class="muted" style="display:flex;gap:8px;align-items:center">Currency <input id="cur" class="w" maxlength="3" style="width:80px;text-transform:uppercase"></label>
       <button class="pri w" id="addP" type="button">Add product</button></div>
-    <div class="tools"><input class="grow" id="pq" type="search" placeholder="Search SKU, product or category" aria-label="Search price list"></div>
-    <div class="sheet"><table class="stack"><thead><tr><th>SKU</th><th>Product</th><th>Category</th><th class="n">Unit price</th><th class="n">Pcs / carton</th><th class="n">m³ / carton</th><th></th></tr></thead><tbody id="pT"></tbody></table></div>
+    <p class="muted" id="plMeta" style="margin:-4px 0 12px"></p>
+    <div class="tools"><input class="grow" id="pq" type="search" placeholder="Search item #, description, size or category" aria-label="Search price list"></div>
+    <div class="sheet"><table class="stack"><thead><tr><th>Item #</th><th>Description</th><th>Category</th><th class="n">Cost each</th><th class="n">Std pack</th><th class="n">m³ / ctn</th><th class="n">kg / ctn</th><th></th></tr></thead><tbody id="pT"></tbody></table></div>
   </section>
 
   <section id="v-stock" hidden>
     <div class="tools"><h2 class="grow">My stock</h2><span class="muted" id="stTot"></span></div>
-    <div class="tools"><input class="grow" id="sq" type="search" placeholder="Search SKU or product" aria-label="Search stock"></div>
-    <div class="sheet"><table class="stack"><thead><tr><th>SKU</th><th>Product</th><th>Category</th><th class="n">In stock (pcs)</th><th class="n">Value at cost</th></tr></thead><tbody id="kT"></tbody></table></div>
+    <div class="tools"><input class="grow" id="sq" type="search" placeholder="Search item # or description" aria-label="Search stock"></div>
+    <div class="sheet"><table class="stack"><thead><tr><th>Item #</th><th>Description</th><th>Category</th><th class="n">In stock (pcs)</th><th class="n">Value at cost</th></tr></thead><tbody id="kT"></tbody></table></div>
   </section>
 
   <section id="v-import" hidden>
@@ -199,8 +203,8 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
         <input id="iName" placeholder="Season name, e.g. Season 2026" aria-label="New season name">
         <select id="iSt" aria-label="Status of new season"><option value="received">Received (past season)</option><option value="draft">Draft</option><option value="sent">Sent to factory</option><option value="confirmed">Confirmed</option></select>
       </div>
-      <div class="tools"><input type="file" id="ifile" accept=".xlsx,.xls,.csv,.txt,.tsv"><span class="seg"><label><input type="checkbox" id="irep"> Replace everything (otherwise merge)</label></span></div>
-      <textarea id="itxt" placeholder="SKU	Product	Category	Price	Pcs/ctn	CBM/ctn"></textarea>
+      <div class="tools"><input type="file" id="ifile" accept=".xlsx,.xlsm,.xls,.csv,.txt,.tsv"><select id="isheet" aria-label="Sheet to import" hidden></select><span class="seg"><label><input type="checkbox" id="irep" checked> Replace everything (otherwise merge)</label></span></div>
+      <textarea id="itxt" placeholder="ITEM#	SUFFIX	SIZE	SIZE	DESCRIPTION	STD PACK	PACK WT.KG	CTN. CBM	COST EACH"></textarea>
       <div class="sheet" id="iprev" hidden><div class="scroll"><table><thead id="ipH"></thead><tbody id="ipB"></tbody></table></div></div>
       <div class="tools"><button class="pri w" id="ido" type="button" disabled>Import</button><span class="muted" id="isum"></span></div>
     </div>
@@ -218,17 +222,17 @@ const h=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt
 const clone=o=>JSON.parse(JSON.stringify(o||{}));
 const merge=(a,b)=>{for(const k in b){const v=b[k];if(v&&typeof v==='object'&&!Array.isArray(v)){a[k]=merge(a[k]&&typeof a[k]==='object'?a[k]:{},v)}else a[k]=v}return a};
 const num=s=>{s=String(s??'').trim();if(/^-?\d+,\d{1,3}$/.test(s)&&!/^\d{1,3},\d{3}$/.test(s))s=s.replace(',','.');const v=parseFloat(s.replace(/[^0-9.\-]/g,''));return isFinite(v)?v:0};
-const normSku=s=>String(s??'').trim().replace(/\.0+$/,'');
+const normSku=s=>{s=String(s??'').trim().replace(/\.0+$/,'');const m=s.match(/^(\d{4,6})\s*-?\s*(NP|ND|EU)$/i);return m?m[1]:s};
 const STAT={draft:'Draft',sent:'Sent to factory',confirmed:'Confirmed',received:'Received'};
 const LS={get(k,d){try{return JSON.parse(localStorage.getItem('intexo.'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('intexo.'+k,JSON.stringify(v))}catch{}}};
 
 let db=null,dl=null,canWrite=true;
 const S={cat:{items:{},currency:'USD'},stock:{qty:{}},seasons:[]};
-const EX={};const ui={view:'order',t:LS.get('t',null),r:LS.get('r',null),q:'',c:'',only:false,box:LS.get('box','68')};
+const EX={};const ui={view:'order',t:LS.get('t',null),r:LS.get('r',null),q:'',c:'',only:false,box:LS.get('box','hq')};
 
 /* ---------- formatting ---------- */
 let fmC;const setFmt=()=>{const c=(S.cat.currency||'USD').toUpperCase();try{fmC=new Intl.NumberFormat(undefined,{style:'currency',currency:c,maximumFractionDigits:2})}catch{fmC=new Intl.NumberFormat(undefined,{maximumFractionDigits:2})}};setFmt();
-const money=v=>fmC.format(v||0), fn=v=>(v||0).toLocaleString(undefined,{maximumFractionDigits:2});
+const money=v=>fmC.format(v||0), fn=v=>(v||0).toLocaleString(undefined,{maximumFractionDigits:2}), fn3=v=>(v||0).toLocaleString(undefined,{maximumFractionDigits:3});
 const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('on'),2600)};
 
 /* ---------- data helpers ---------- */
@@ -237,10 +241,14 @@ const season=id=>S.seasons.find(s=>s.id===id)||null;
 const priceOf=(s,k)=>s&&s.prices&&s.prices[k]!=null?s.prices[k]:(item(k)?.price||0);
 const nameOf=(s,k)=>item(k)?.name||s?.names?.[k]||S.seasons.find(x=>x.names?.[k])?.names[k]||'Not in price list';
 const ctnOf=k=>Math.max(1,item(k)?.ctn||1);
-function totals(s){let n=0,pcs=0,val=0,ctn=0,cbm=0;if(s)for(const[k,q]of Object.entries(s.lines||{})){if(!(q>0))continue;const c=Math.ceil(q/ctnOf(k));n++;pcs+=q;val+=q*priceOf(s,k);ctn+=c;cbm+=c*(item(k)?.cbm||0)}return{n,pcs,val,ctn,cbm}}
+const catKey=i=>i?(i.grp&&i.grp!==i.cat?i.grp+' › ':'')+(i.cat||'Other'):'Not in price list';
+const cmpItem=(ka,kb)=>{const a=item(ka),b=item(kb),pa=a?.pos,pb=b?.pos;if(pa!=null&&pb!=null)return pa-pb;if(pa!=null)return -1;if(pb!=null)return 1;return catKey(a).localeCompare(catKey(b))||String(ka).localeCompare(String(kb),undefined,{numeric:true})};
+function totals(s){let n=0,pcs=0,val=0,ctn=0,cbm=0,kg=0;if(s)for(const[k,q]of Object.entries(s.lines||{})){if(!(q>0))continue;const c=Math.ceil(q/ctnOf(k)),it=item(k);n++;pcs+=q;val+=q*priceOf(s,k);ctn+=c;cbm+=c*(it?.cbm||0);kg+=c*(it?.kg||0)}return{n,pcs,val,ctn,cbm,kg}}
 const sorted=()=>[...S.seasons].sort((a,b)=>(b.created||0)-(a.created||0));
 const cats=()=>[...new Set(Object.values(S.cat.items).map(i=>i.cat||'Other'))].sort();
+const catList=()=>{const m=new Map();for(const k of Object.keys(S.cat.items).sort(cmpItem)){const i=item(k),c=catKey(i);if(!m.has(c))m.set(c,i.grp&&i.grp!==i.cat?i.grp:'')}return[...m]};
 const sugOf=(k,ref)=>{const last=ref?.lines?.[k]||0;const need=last-(S.stock.qty[k]||0);if(need<=0)return 0;const c=ctnOf(k);return Math.ceil(need/c)*c};
+const BOX={hq:{cbm:65,kg:21000},c40:{cbm:56.63,kg:21000},c20:{cbm:26.9,kg:14000}},MIN40={cbm:55.2,kg:20865};
 
 /* ---------- write queue: one write at a time per document ---------- */
 const Q={};let pending=0,lastErr='';
@@ -278,31 +286,36 @@ const busyIn=sel=>{const a=document.activeElement;return a&&a.tagName==='INPUT'&
 const dirty={};$('main').addEventListener('focusout',()=>setTimeout(()=>{for(const k in dirty)if(dirty[k]&&!busyIn('#'+k)){dirty[k]=0;render()}},0));
 
 /* ---------- order ---------- */
-function summary(){const t=season(ui.t),r=season(ui.r),T=totals(t),cap=+ui.box;
+function summary(){const t=season(ui.t),r=season(ui.r),T=totals(t),B=BOX[ui.box]||BOX.hq;
   $('#bigV').textContent=t?money(T.val):'—';
-  $('#bigS').innerHTML=t?`<b>${fn(T.pcs)}</b> pcs · <b>${fn(T.ctn)}</b> cartons · <b>${fn(+T.cbm.toFixed(2))}</b> m³ · <b>${T.n}</b> lines`:'Pick or create a season to start ordering.';
+  $('#bigS').innerHTML=t?`<b>${fn(T.pcs)}</b> pcs · <b>${fn(T.ctn)}</b> cartons · <b>${fn(+T.cbm.toFixed(2))}</b> m³ · <b>${fn(Math.round(T.kg))}</b> kg · <b>${T.n}</b> lines`:'Pick or create a season to start ordering.';
   const c=$('#chg');if(t&&r){const R=totals(r);c.hidden=false;c.textContent=R.val?`${T.val>=R.val?'+':''}${Math.round((T.val/R.val-1)*100)}% value vs ${r.name} (${money(R.val)})`:`${r.name}: no value yet`}else c.hidden=true;
-  const full=Math.floor(T.cbm/cap),rest=T.cbm-full*cap,frac=T.cbm&&!rest?1:rest/cap;
-  $('#load').style.width=(frac*100).toFixed(1)+'%';$('#blab').textContent=`${fn(+(rest||(T.cbm?cap:0)).toFixed(1))} / ${cap} m³`;
-  $('#boxTxt').textContent=!T.cbm?'Container load: empty':full&&rest?`${full} full + ${Math.round(frac*100)}% of container ${full+1}`:full?`${full} full container${full>1?'s':''}`:`${Math.round(frac*100)}% of one container`;
+  const byW=T.kg/B.kg>T.cbm/B.cbm,load=Math.max(T.cbm/B.cbm,T.kg/B.kg),full=Math.floor(load+1e-9),rest=Math.max(0,load-full),frac=load&&rest<1e-9?1:rest,pct=Math.round(frac*100);
+  $('#load').style.width=(Math.min(1,frac)*100).toFixed(1)+'%';
+  $('#blab').textContent=load<=1?`${fn(+T.cbm.toFixed(1))} / ${B.cbm} m³ · ${fn(Math.round(T.kg))} / ${fn(B.kg)} kg`:`${Math.ceil(load-1e-9)} containers`;
+  $('#boxTxt').textContent=!load?'Container load: empty':(full&&rest>1e-9?`${full} full + ${pct}% of container ${full+1}`:full?`${full} full container${full>1?'s':''}`:`${pct}% of one container`)+(byW?' (by weight)':'');
+  const ok=T.cbm>=MIN40.cbm||T.kg>=MIN40.kg;$('#minTxt').textContent=!t?'':ok?'Meets the Intex minimum order of one full 40′ container.':`Intex minimum is one full 40′ container (55.2 m³ or 20,865 kg): ${fn(+(MIN40.cbm-T.cbm).toFixed(1))} m³ to go.`;
   const lock=!!t&&t.status!=='draft';$('#lockMsg').hidden=!lock;$('#stSel').value=t?.status||'draft'}
 
 function renderOrder(){pickSeasons();LS.set('t',ui.t);LS.set('r',ui.r);const L=sorted();
   opts($('#tSel'),L,ui.t,L.length?null:'No seasons yet');opts($('#rSel'),L.filter(s=>s.id!==ui.t),ui.r,L.length>1?null:'Nothing');
-  const cs=cats();$('#ocat').innerHTML='<option value="">All categories</option>'+cs.map(c=>`<option${c===ui.c?' selected':''}>${h(c)}</option>`).join('');
+  const groups=[];for(const[k,g]of catList()){let G=groups.find(x=>x.g===g);if(!G)groups.push(G={g,c:[]});G.c.push(k)}
+  $('#ocat').innerHTML='<option value="">All categories</option>'+groups.map(G=>{const o=G.c.map(k=>`<option value="${h(k)}"${k===ui.c?' selected':''}>${h(G.g?k.slice(G.g.length+3):k)}</option>`).join('');
+    return G.g?`<optgroup label="${h(G.g)}"><option value="${h('g:'+G.g)}"${'g:'+G.g===ui.c?' selected':''}>All of ${h(G.g)}</option>${o}</optgroup>`:o}).join('');
   summary();const t=season(ui.t),r=season(ui.r);$('#refH').textContent=r?r.name:'Last season';
   if(busyIn('#oT')){dirty.oT=1;return}
   const keys=new Set([...Object.keys(S.cat.items),...Object.keys(t?.lines||{}).filter(k=>t.lines[k]>0),...Object.keys(r?.lines||{}).filter(k=>r.lines[k]>0)]);
   const q=ui.q.toLowerCase(),lock=!t||t.status!=='draft'||!canWrite;
-  const rows=[...keys].map(k=>({k,i:item(k),cat:item(k)?.cat||(item(k)?'Other':'Not in price list')})).filter(o=>{
-    if(ui.c&&o.cat!==ui.c)return false;if(ui.only&&!(t?.lines?.[o.k]>0))return false;
-    return !q||o.k.toLowerCase().includes(q)||nameOf(t||r,o.k).toLowerCase().includes(q)}).sort((a,b)=>a.cat.localeCompare(b.cat)||a.k.localeCompare(b.k,undefined,{numeric:true}));
+  const rows=[...keys].map(k=>({k,i:item(k),cat:catKey(item(k))})).filter(o=>{
+    if(ui.c){if(ui.c.startsWith('g:')){if(!o.cat.startsWith(ui.c.slice(2)+' › '))return false}else if(o.cat!==ui.c)return false}
+    if(ui.only&&!(t?.lines?.[o.k]>0))return false;
+    return !q||[o.k,nameOf(t||r,o.k),o.i?.size,o.i?.sizeIn,o.i?.suf].join(' ').toLowerCase().includes(q)}).sort((a,b)=>cmpItem(a.k,b.k));
   const tb=$('#oT tbody');
-  if(!keys.size){tb.innerHTML=`<tr><td colspan="9" class="empty">No products yet. <a href="#import">Import your price list</a> or <a href="#prices">add products by hand</a>.</td></tr>`;return}
+  if(!keys.size){tb.innerHTML=`<tr><td colspan="9" class="empty">No products yet. <a href="#import">Import the Intex price list</a> or <a href="#prices">add products by hand</a>.</td></tr>`;return}
   if(!t){tb.innerHTML=`<tr><td colspan="9" class="empty">Create a season to start an order.</td></tr>`;return}
   let last='';tb.innerHTML=rows.map(o=>{const k=o.k,qv=t.lines?.[k]||0,c=ctnOf(k),sg=sugOf(k,r),p=priceOf(t,k);
-    const head=o.cat!==last?`<tr class="cat"><td colspan="9">${h(o.cat)}</td></tr>`:'';last=o.cat;
-    return head+`<tr data-k="${h(k)}"${qv>0?' class="has"':''}><td class="sku">${h(k)}</td><td>${h(nameOf(t,k))}<small>${c>1?h(c+' pcs / carton'):'Carton size not set'}</small></td>
+    const head=o.cat!==last?`<tr class="cat"><td colspan="9">${h(o.cat)}${o.i?.pk?` <span class="pk">· ${h(o.i.pk)}</span>`:''}</td></tr>`:'';last=o.cat;
+    return head+`<tr data-k="${h(k)}"${qv>0?' class="has"':''}><td class="sku">${h(k)}${o.i?.suf?`<small>${h(o.i.suf)}</small>`:''}</td><td>${h(nameOf(t,k))}<small>${h(metaOf(o.i))}${fcTag(o.i)}</small></td>
     <td class="n">${money(p)}</td><td class="n">${fn(S.stock.qty[k]||0)}</td><td class="n">${fn(r?.lines?.[k]||0)}</td>
     <td class="n">${sg?`<button type="button" class="sug" data-s="${sg}"${lock?' disabled':''}>${fn(sg)}</button>`:'<span class="muted">—</span>'}</td>
     <td class="n"><input class="qty" inputmode="numeric" aria-label="Order pieces for ${h(k)}" value="${qv||''}"${lock?' disabled':''}></td>
@@ -319,7 +332,7 @@ $('#ocat').addEventListener('change',e=>{ui.c=e.target.value;renderOrder()});
 $('#oonly').addEventListener('change',e=>{ui.only=e.target.checked;renderOrder()});
 $('#tSel').addEventListener('change',e=>{ui.t=e.target.value;if(ui.r===ui.t)ui.r=null;renderOrder()});
 $('#rSel').addEventListener('change',e=>{ui.r=e.target.value;renderOrder()});
-$('#boxSel').value=ui.box;$('#boxSel').addEventListener('change',e=>{ui.box=e.target.value;LS.set('box',ui.box);summary()});
+if(!BOX[ui.box])ui.box='hq';$('#boxSel').value=ui.box;$('#boxSel').addEventListener('change',e=>{ui.box=e.target.value;LS.set('box',ui.box);summary()});
 $('#stSel').addEventListener('change',e=>{const t=season(ui.t);if(!t)return;const v=e.target.value,p={status:v,updated:Date.now()};
   if(v!=='draft'){p.prices={};for(const k in t.lines||{})if(t.lines[k]>0&&t.prices?.[k]==null)p.prices[k]=item(k)?.price||0}
   merge(t,p);patch('seasons/'+t.id,p);flush('seasons/'+t.id);renderOrder();toast(v==='draft'?'Back to draft: quantities unlocked.':`Marked ${STAT[v]}. Prices are frozen for this order.`)});
@@ -328,12 +341,15 @@ $('#fillSug').addEventListener('click',async()=>{const t=season(ui.t),r=season(u
   const n=Object.keys(add).length;if(!n)return toast('Nothing to fill: every suggested line already has a quantity.');
   if(!await ask(`Fill ${n} empty lines with suggestions?`,`Uses ${r.name} minus your stock, rounded up to cartons. Lines you already typed stay as they are.`,'Fill'))return;
   t.lines=merge(t.lines||{},add);patch('seasons/'+t.id,{lines:add,updated:Date.now()});renderOrder();toast(`Filled ${n} lines.`)});
-function orderRows(){const t=season(ui.t);return Object.entries(t?.lines||{}).filter(([,q])=>q>0).sort((a,b)=>a[0].localeCompare(b[0],undefined,{numeric:true})).map(([k,q])=>({k,name:nameOf(t,k),q,c:Math.ceil(q/ctnOf(k)),p:priceOf(t,k)}))}
-$('#copyO').addEventListener('click',()=>{const t=season(ui.t);if(!t)return;const R=orderRows(),T=totals(t);
-  const txt=[`Order: ${t.name}`,'SKU\tProduct\tQty (pcs)\tCartons\tUnit price\tLine total',...R.map(o=>[o.k,o.name,o.q,o.c,o.p.toFixed(2),(o.q*o.p).toFixed(2)].join('\t')),`TOTAL\t\t${T.pcs}\t${T.ctn}\t\t${T.val.toFixed(2)}`,`Volume\t${T.cbm.toFixed(2)} m3`].join('\n');
-  Promise.resolve().then(()=>navigator.clipboard.writeText(txt)).then(()=>toast(`Copied ${R.length} lines — paste into Excel or an email.`)).catch(()=>showText('Copy this order',txt))});
-$('#csvO').addEventListener('click',async()=>{const t=season(ui.t);if(!t||!dl)return;const R=orderRows(),T=totals(t),q=v=>`"${String(v).replace(/"/g,'""')}"`;
-  const csv=['SKU,Product,Qty (pcs),Cartons,Unit price,Line total',...R.map(o=>[q(o.k),q(o.name),o.q,o.c,o.p.toFixed(2),(o.q*o.p).toFixed(2)].join(',')),`TOTAL,,${T.pcs},${T.ctn},,${T.val.toFixed(2)}`].join('\r\n');
+function orderRows(){const t=season(ui.t);return Object.entries(t?.lines||{}).filter(([,q])=>q>0).sort((a,b)=>cmpItem(a[0],b[0])).map(([k,q])=>{const i=item(k)||{},c=Math.ceil(q/ctnOf(k));return{k,i,name:nameOf(t,k),q,c,p:priceOf(t,k),cbm:c*(i.cbm||0),kg:c*(i.kg||0)}})}
+const EXH=['ITEM#','SUFFIX','SIZE (inch)','SIZE (CM)','DESCRIPTION','STD PACK','PACK WT.KG','CTN. CBM','COST EACH','ORDER Qty pcs','ORDER QTY CTN','TOTAL US$','TOTAL CBM','TOTAL KG'];
+const exRow=o=>[o.k,o.i.suf||'',o.i.sizeIn||'',o.i.size||'',o.name,o.i.ctn||'',o.i.kg||'',o.i.cbm||'',o.p.toFixed(2),o.q,o.c,(o.q*o.p).toFixed(2),o.cbm.toFixed(3),o.kg.toFixed(1)];
+const exTot=T=>['TOTAL','','','','','','','','',T.pcs,T.ctn,T.val.toFixed(2),T.cbm.toFixed(3),T.kg.toFixed(1)];
+$('#copyO').addEventListener('click',()=>{const t=season(ui.t);if(!t)return;const R=orderRows(),T=totals(t);if(!R.length)return toast('This order has no lines yet.');
+  const txt=[`Order: ${t.name}`,EXH.join('\t'),...R.map(o=>exRow(o).join('\t')),exTot(T).join('\t')].join('\n');
+  Promise.resolve().then(()=>navigator.clipboard.writeText(txt)).then(()=>toast(`Copied ${R.length} lines in Intex order-entry columns — paste into Excel or an email.`)).catch(()=>showText('Copy this order',txt))});
+$('#csvO').addEventListener('click',async()=>{const t=season(ui.t);if(!t||!dl)return;const R=orderRows(),T=totals(t),q=v=>`"${String(v).replace(/"/g,'""')}"`;if(!R.length)return toast('This order has no lines yet.');
+  const csv=[EXH.map(q).join(','),...R.map(o=>exRow(o).map(q).join(',')),exTot(T).map(q).join(',')].join('\r\n');
   try{await dl.save({filename:`intex-order-${t.name.replace(/[^\w-]+/g,'-').toLowerCase()}.csv`,data:'﻿'+csv})}catch(e){if(e?.code!=='declined')toast('Download is not available here — use Copy order instead.')}});
 
 /* ---------- seasons ---------- */
@@ -344,8 +360,10 @@ function renderSeasons(){const L=sorted();
     ||`<tr><td colspan="8" class="empty">No seasons yet. Import last season's orders or start a new season.</td></tr>`;
   pickSeasons();if(!season(ui.ca))ui.ca=ui.r;if(!season(ui.cb))ui.cb=ui.t;opts($('#cA'),L,ui.ca,'—');opts($('#cB'),L,ui.cb,'—');
   const A=season(ui.ca),B=season(ui.cb);$('#kA').textContent=A?.name||'—';$('#kB').textContent=B?.name||'—';$('#dA').textContent=A?.name||'A';$('#dB').textContent=B?.name||'B';
-  const by=s=>{const m={};for(const[k,q]of Object.entries(s?.lines||{}))if(q>0){const c=item(k)?.cat||'Not in price list';m[c]=(m[c]||0)+q*priceOf(s,k)}return m};
-  const a=by(A),b=by(B),all=[...new Set([...Object.keys(a),...Object.keys(b)])].sort((x,y)=>(b[y]||0)+(a[y]||0)-(b[x]||0)-(a[x]||0)),mx=Math.max(1,...all.map(c=>Math.max(a[c]||0,b[c]||0)));
+  const by=s=>{const m={};for(const[k,q]of Object.entries(s?.lines||{}))if(q>0){const it=item(k),c=it?(it.cat||'Other'):'Not in price list';m[c]=(m[c]||0)+q*priceOf(s,k)}return m};
+  const a=by(A),b=by(B);let all=[...new Set([...Object.keys(a),...Object.keys(b)])].sort((x,y)=>(b[y]||0)+(a[y]||0)-(b[x]||0)-(a[x]||0));
+  if(all.length>11){const O='All other categories';for(const c of all.slice(10)){a[O]=(a[O]||0)+(a[c]||0);b[O]=(b[O]||0)+(b[c]||0)}all=[...all.slice(0,10),O]}
+  const mx=Math.max(1,...all.map(c=>Math.max(a[c]||0,b[c]||0)));
   $('#cmp').innerHTML=all.map(c=>{const va=a[c]||0,vb=b[c]||0,d=va?Math.round((vb/va-1)*100):null;
     return`<span>${h(c)}</span><span class="bars" title="${h(money(va))} → ${h(money(vb))}"><i class="a" style="width:${va/mx*100}%"></i><i class="b" style="width:${vb/mx*100}%"></i></span><span class="n">${d==null?'new':(d>=0?'+':'')+d+'%'}</span>`}).join('')||'<span class="muted" style="grid-column:1/-1">Pick two seasons with orders.</span>';
   const ks=[...new Set([...Object.keys(A?.lines||{}),...Object.keys(B?.lines||{})])].map(k=>({k,x:A?.lines?.[k]||0,y:B?.lines?.[k]||0})).filter(o=>o.x!==o.y).sort((p,q)=>Math.abs(q.y-q.x)-Math.abs(p.y-p.x)).slice(0,12);
@@ -366,76 +384,129 @@ async function newSeason(){const L=sorted(),y=new Date().getFullYear()+1;
 $('#newS').addEventListener('click',newSeason);$('#newS2').addEventListener('click',newSeason);
 
 /* ---------- price list ---------- */
-function renderPrices(){$('#cur').value=S.cat.currency||'USD';if(busyIn('#pT')){dirty.pT=1;return}
-  const q=ui.pq?.toLowerCase()||'',L=Object.values(S.cat.items).filter(i=>!q||[i.sku,i.name,i.cat].join(' ').toLowerCase().includes(q)).sort((a,b)=>(a.cat||'').localeCompare(b.cat||'')||a.sku.localeCompare(b.sku,undefined,{numeric:true}));
-  $('#pT').innerHTML=L.map(i=>`<tr><td class="sku">${h(i.sku)}</td><td>${h(i.name)}</td><td>${h(i.cat||'')}</td><td class="n">${money(i.price)}</td><td class="n">${fn(i.ctn||0)}</td><td class="n">${fn(i.cbm||0)}</td><td><div class="acts"><button type="button" class="w" data-k="${h(i.sku)}">Edit</button></div></td></tr>`).join('')
-    ||`<tr><td colspan="7" class="empty">${Object.keys(S.cat.items).length?'Nothing matches.':'Your price list is empty. <a href="#import">Import it from Excel</a> or add products one by one.'}</td></tr>`}
+const metaOf=i=>!i?'':[i.size&&(i.size+(i.sizeIn?` (${i.sizeIn})`:'')),i.ctn>1?i.ctn+' pcs / carton':i.ctn===1?'1 pc / carton':'Carton size not set'].filter(Boolean).join(' · ');
+const fcTag=i=>i?.fcfs?' <span class="fc">First come, first served</span>':'';
+function renderPrices(){const c=S.cat,all=Object.values(c.items),fc=all.filter(i=>i.fcfs).length;$('#cur').value=c.currency||'USD';
+  $('#plMeta').textContent=all.length?[c.title,c.eff,`${fn(all.length)} products`,fc?`${fc} first come, first served`:'',c.src?`from ${c.src}`:'',c.imported?`imported ${new Date(c.imported).toLocaleDateString()}`:''].filter(Boolean).join(' · '):'';
+  if(busyIn('#pT')){dirty.pT=1;return}
+  const q=ui.pq?.toLowerCase()||'',L=all.filter(i=>!q||[i.sku,i.suf,i.name,i.cat,i.grp,i.size,i.sizeIn].join(' ').toLowerCase().includes(q)).sort((a,b)=>cmpItem(a.sku,b.sku));
+  $('#pT').innerHTML=L.map(i=>`<tr><td class="sku">${h(i.sku)}${i.suf?`<small>${h(i.suf)}</small>`:''}</td><td>${h(i.name)}<small>${h(i.size?i.size+(i.sizeIn?` (${i.sizeIn})`:''):'')}${fcTag(i)}</small></td><td>${h(i.cat||'')}${i.grp&&i.grp!==i.cat?`<small>${h(i.grp)}</small>`:''}</td>
+    <td class="n">${money(i.price)}</td><td class="n">${fn(i.ctn||0)}</td><td class="n">${fn3(i.cbm||0)}</td><td class="n">${i.kg?fn(i.kg):'—'}</td><td><div class="acts"><button type="button" class="w" data-k="${h(i.sku)}">Edit</button></div></td></tr>`).join('')
+    ||`<tr><td colspan="8" class="empty">${all.length?'Nothing matches.':'Your price list is empty. <a href="#import">Import the Intex price list</a> or add products one by one.'}</td></tr>`}
 $('#pq').addEventListener('input',e=>{ui.pq=e.target.value;renderPrices()});
 $('#cur').addEventListener('change',e=>{const v=e.target.value.trim().toUpperCase()||'USD';S.cat.currency=v;patch('app/catalog',{currency:v});render()});
 async function editProduct(k){const i=item(k)||{};const f=await form(k?'Edit product':'Add product',`
-  <label>SKU / item code<input name="sku" required value="${h(i.sku||'')}"${k?' readonly':''}></label>
-  <label>Product name<input name="name" required value="${h(i.name||'')}"></label>
-  <label>Category<input name="cat" list="catL" value="${h(i.cat||'')}"><datalist id="catL">${cats().map(c=>`<option value="${h(c)}">`).join('')}</datalist></label>
-  <div class="row2"><label>Unit price<input name="price" inputmode="decimal" value="${i.price??''}"></label><label>Pcs / carton<input name="ctn" inputmode="numeric" value="${i.ctn??''}"></label><label>m³ / carton<input name="cbm" inputmode="decimal" value="${i.cbm??''}"></label></div>`,'Save',k?'Delete product':null);
+  <div class="row2"><label style="grid-column:span 2">Item # (SKU)<input name="sku" required value="${h(i.sku||'')}"${k?' readonly':''}></label><label>Suffix<input name="suf" value="${h(i.suf||'')}"></label></div>
+  <label>Description<input name="name" required value="${h(i.name||'')}"></label>
+  <div class="row2"><label style="grid-column:span 2">Category<input name="cat" list="catL" value="${h(i.cat||'')}"><datalist id="catL">${cats().map(c=>`<option value="${h(c)}">`).join('')}</datalist></label><label>Size<input name="size" value="${h(i.size||'')}"></label></div>
+  <div class="row2"><label>Cost each<input name="price" inputmode="decimal" value="${i.price??''}"></label><label>Std pack (pcs)<input name="ctn" inputmode="numeric" value="${i.ctn??''}"></label><label>m³ / carton<input name="cbm" inputmode="decimal" value="${i.cbm??''}"></label></div>
+  <div class="row2"><label>kg / carton<input name="kg" inputmode="decimal" value="${i.kg??''}"></label><label style="grid-column:span 2;display:flex;gap:8px;align-items:center;margin-top:22px"><input type="checkbox" name="fcfs" style="min-height:0;width:20px;height:20px"${i.fcfs?' checked':''}> First come, first served</label></div>`,'Save',k?'Delete product':null);
   if(!f)return;if(f===DEL){if(await ask(`Delete ${k}?`,'It leaves the price list. Season orders keep their quantities.','Delete')){const items=clone(S.cat.items);delete items[k];S.cat.items=items;replace('app/catalog',{...clone(S.cat),items});render()}return}
   const sku=normSku(f.sku);if(!sku)return;if(!k&&item(sku))return toast(`${sku} is already in the price list.`);
-  const it={sku,name:f.name.trim(),cat:f.cat.trim()||'Other',price:num(f.price),ctn:Math.max(0,Math.round(num(f.ctn))),cbm:num(f.cbm)};S.cat.items[sku]=it;patch('app/catalog',{items:{[sku]:it}});render()}
+  const it={...clone(i),sku,suf:f.suf.trim(),name:f.name.trim(),cat:f.cat.trim()||'Other',size:f.size.trim(),price:num(f.price),ctn:Math.max(0,Math.round(num(f.ctn))),cbm:num(f.cbm),kg:num(f.kg),fcfs:f.fcfs?1:0};
+  S.cat.items[sku]=it;patch('app/catalog',{items:{[sku]:it}});render()}
 $('#addP').addEventListener('click',()=>editProduct(null));$('#pT').addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(b)editProduct(b.dataset.k)});
 
 /* ---------- stock ---------- */
 function renderStock(){let tv=0,tp=0;for(const[k,q]of Object.entries(S.stock.qty)){tp+=q||0;tv+=(q||0)*(item(k)?.price||0)}$('#stTot').textContent=`${fn(tp)} pcs · ${money(tv)} at cost`;
   if(busyIn('#kT')){dirty.kT=1;return}const q=ui.sq?.toLowerCase()||'';
-  const keys=[...new Set([...Object.keys(S.cat.items),...Object.keys(S.stock.qty)])].filter(k=>!q||(k+' '+(item(k)?.name||'')).toLowerCase().includes(q)).sort((a,b)=>(item(a)?.cat||'~').localeCompare(item(b)?.cat||'~')||a.localeCompare(b,undefined,{numeric:true}));
-  $('#kT').innerHTML=keys.map(k=>`<tr data-k="${h(k)}"><td class="sku">${h(k)}</td><td>${h(item(k)?.name||'Not in price list')}</td><td>${h(item(k)?.cat||'')}</td><td class="n"><input class="qty w" inputmode="numeric" aria-label="Stock of ${h(k)}" value="${S.stock.qty[k]||''}" placeholder="0"></td><td class="n sv">${money((S.stock.qty[k]||0)*(item(k)?.price||0))}</td></tr>`).join('')
+  const keys=[...new Set([...Object.keys(S.cat.items),...Object.keys(S.stock.qty)])].filter(k=>!q||[k,item(k)?.name,item(k)?.size,item(k)?.cat].join(' ').toLowerCase().includes(q)).sort(cmpItem);
+  $('#kT').innerHTML=keys.map(k=>`<tr data-k="${h(k)}"><td class="sku">${h(k)}</td><td>${h(item(k)?.name||'Not in price list')}${item(k)?.size?`<small>${h(item(k).size)}</small>`:''}</td><td>${h(item(k)?.cat||'')}</td><td class="n"><input class="qty w" inputmode="numeric" aria-label="Stock of ${h(k)}" value="${S.stock.qty[k]||''}" placeholder="0"></td><td class="n sv">${money((S.stock.qty[k]||0)*(item(k)?.price||0))}</td></tr>`).join('')
     ||`<tr><td colspan="5" class="empty">${keys.length||!q?'Add products to your price list first, or <a href="#import">import your stock</a>.':'Nothing matches.'}</td></tr>`}
 $('#sq').addEventListener('input',e=>{ui.sq=e.target.value;renderStock()});
 $('#kT').addEventListener('input',e=>{if(!e.target.classList.contains('qty'))return;e.target.value=e.target.value.replace(/[^0-9]/g,'');const tr=e.target.closest('tr'),k=tr.dataset.k,v=+e.target.value||0;
   S.stock.qty[k]=v;tr.querySelector('.sv').textContent=money(v*(item(k)?.price||0));patch('app/stock',{qty:{[k]:v}});let tv=0,tp=0;for(const[x,n]of Object.entries(S.stock.qty)){tp+=n||0;tv+=(n||0)*(item(x)?.price||0)}$('#stTot').textContent=`${fn(tp)} pcs · ${money(tv)} at cost`});
 
 /* ---------- import ---------- */
-const FIELDS={price:[['sku',/^(sku|item|code|model|art|ref|no\b|#)/i],['price',/(price|fob|cost|usd|rate)/i],['ctn',/(pcs.*(ctn|carton|box)|ctn|carton|pack|inner|qty.*(ctn|carton|box))/i],['cbm',/(cbm|m3|m³|volume|vol)/i],['cat',/(cat|group|family|type|range|line)/i],['name',/(name|desc|product|title)/i]],
-  stock:[['sku',/^(sku|item|code|model|art|ref|no\b|#)/i],['qty',/(qty|quant|stock|hand|pcs|units|balance|available)/i],['name',/(name|desc|product)/i]],
-  order:[['sku',/^(sku|item|code|model|art|ref|no\b|#)/i],['qty',/(qty|quant|order|pcs|units|amount)/i],['price',/(price|fob|cost|rate)/i],['name',/(name|desc|product)/i]]};
+const SKU=/^(sku|item|code|model|art(icle)?|ref)\b|item ?#|item ?no/i;
+const FIELDS={
+  price:[['sku',SKU],['suf',/^suffix|^variant/i],['fcfs',/^fcfs$/i],['kg',/kg/i],['lb',/\blb|\bwt\b|weight/i],['cbm',/cbm|m3|m³|volume/i],['cuft',/cube|cuft|cbft|cu\.? ?ft/i],
+    ['price',/^(?!total|order).*(cost|price|fob|rate|usd|us\$)/i],['ctn',/^std|pcs.*(ctn|carton|box)|(ctn|carton) ?(qty|pcs|size)|^pack|inner|per (ctn|carton)/i],['size',/size|dimension/i],['cat',/^(cat|categ|group|family|range)/i],['name',/name|desc|product|title/i],['page',/^page$/i]],
+  stock:[['sku',SKU],['suf',/^suffix/i],['qty',/qty|quant|stock|hand|pcs|units|balance|available/i],['name',/name|desc|product/i]],
+  order:[['sku',SKU],['suf',/^suffix/i],['qtyC',/(qty|order).*(ctn|carton)/i],['qty',/qty|quant|order|pcs|units|amount/i],['ctn',/^std|pcs.*(ctn|carton)|^pack|inner/i],['price',/^(?!total).*(cost|price|fob|rate)/i],['size',/size/i],['name',/name|desc|product/i]]};
 const POS={price:['sku','name','cat','price','ctn','cbm'],stock:['sku','qty'],order:['sku','qty','price']};
-const HELP={price:'Columns: SKU, product name, category, unit price, pieces per carton, m³ per carton. Merge updates matching SKUs and adds new ones.',
-  stock:'Columns: SKU and quantity in stock (pieces). Merge updates only the SKUs in your file.',
-  order:'Columns: SKU and quantity ordered (pieces); a unit price and product name are kept if present. Use this for last season’s 2026 orders or any earlier season.'};
+const LBL={sku:'Item #',suf:'Suffix',name:'Description',size:'Size',cat:'Category',price:'Cost each',ctn:'Std pack',cbm:'m³ / ctn',kg:'kg / ctn',fcfs:'FCFS',qty:'Qty (pcs)',qtyC:'Qty (ctn)'};
+const HELP={price:'Works with the Intex price list exactly as it comes: the header row (ITEM#, SUFFIX, SIZE, DESCRIPTION, STD PACK, PACK WT, CTN CBM, COST EACH) is found wherever it is, section headings become categories, extra description lines are joined to their item, and yellow first-come-first-served rows are flagged. Any other sheet with SKU, name and price columns works too.',
+  stock:'Columns: item # (SKU) and quantity in stock, in pieces. Merge updates only the items in your file.',
+  order:'Columns: item # and quantity ordered, in pieces (or cartons, which are multiplied by the std pack). Works with Intex’s Order Entry Program sheet and with a price list whose ORDER EACH column is filled in. Use it for your 2026 orders or any season.'};
 const im=()=>document.querySelector('input[name=im]:checked').value;
-function parse(txt){txt=txt.replace(/\r/g,'');const first=txt.split('\n')[0]||'',d=first.includes('\t')?'\t':(first.split(';').length>first.split(',').length?';':',');
+const cell=(r,i)=>i==null?'':String(r[i]??'').trim();
+const tidyHead=s=>{let t=s.replace(/\s+/g,' ').trim(),pk='';const m=t.match(/^(.*\S)\s*\(([^()]*)\)$/);if(m){t=m[1];pk=m[2].trim()}return{t:t.replace(/([A-Za-z])TM\b/g,'$1™'),pk}};
+function parse(txt){txt=txt.replace(/\r/g,'');const first=txt.split('\n')[0]||'',d=txt.includes('\t')?'\t':(first.split(';').length>first.split(',').length?';':',');
   const rows=[];let row=[],f='',qt=false;for(let i=0;i<txt.length;i++){const ch=txt[i];if(qt){if(ch==='"'){if(txt[i+1]==='"'){f+='"';i++}else qt=false}else f+=ch}
     else if(ch==='"'&&!f)qt=true;else if(ch===d){row.push(f);f=''}else if(ch==='\n'){row.push(f);rows.push(row);row=[];f=''}else f+=ch}
-  row.push(f);rows.push(row);return rows.map(r=>r.map(c=>c.trim())).filter(r=>r.some(Boolean))}
-function mapCols(rows,mode){const H=rows[0]||[],F=FIELDS[mode],map={};let hits=0;
-  H.forEach((c,i)=>{for(const[f,re]of F)if(map[f]==null&&re.test(c)){map[f]=i;hits++;break}});
-  const numeric=H.filter(c=>/^[\d.,\s$€]+$/.test(c)&&c).length;
-  if(map.sku!=null&&(hits>=2||!numeric))return{map,body:rows.slice(1),header:true};
-  const pm={};POS[mode].forEach((f,i)=>pm[f]=i);return{map:pm,body:rows,header:false}}
-let parsed=null;
+  row.push(f);rows.push(row);return rows.map(r=>r.map(c=>c.replace(/\s+/g,' ').trim())).filter(r=>r.some(Boolean))}
+function findHeader(rows,mode){const F=FIELDS[mode];let best=null;
+  for(let r=0;r<Math.min(rows.length,80);r++){const map={},sz=[];let hits=0;
+    rows[r].forEach((c,i)=>{if(!c)return;for(const[f,re]of F){if(!re.test(c))continue;if(f==='size'){sz.push(i);hits++;break}if(map[f]==null){map[f]=i;hits++;break}}});
+    if(sz.length)map.size=sz;const need=mode==='price'?(map.price!=null||map.name!=null):(map.qty!=null||map.qtyC!=null);
+    if(map.sku!=null&&need&&hits>=2&&(!best||hits>best.hits))best={r,map,hits}}
+  return best}
+function records(rows,mode){const hd=findHeader(rows,mode),meta={};let map,body;
+  if(hd){map=hd.map;body=rows.slice(hd.r+1);for(const r of rows.slice(0,hd.r))for(const c of r){if(!meta.title&&/price ?list/i.test(c))meta.title=c;if(!meta.eff&&/^effective/i.test(c))meta.eff=c}}
+  else{map={};POS[mode].forEach((f,i)=>map[f]=i);body=rows}
+  const recs=[];let cat='',pk='',last=null,pos=0;
+  for(const r of body){const sku=normSku(cell(r,map.sku));
+    if(sku&&/\d/.test(sku)&&sku.length<=24&&!/^(total|sum)/i.test(sku)){const o={sku};
+      for(const f in map)if(f!=='sku'&&f!=='size')o[f]=cell(r,map[f]);
+      if(map.size){const v=map.size.map(i=>cell(r,i)).filter(Boolean);o.size=v.find(x=>/\d\s*(cm|mm|m)\b|\dm\b|\dm[x×]/i.test(x))||v[v.length-1]||'';o.sizeIn=v.find(x=>x!==o.size&&/["”]/.test(x))||''}
+      if(mode==='price'){if(!o.cat&&cat){o.cat=cat;o.pk=pk}o.pos=++pos}
+      recs.push(o);last=o;continue}
+    if(mode!=='price')continue;
+    const filled=r.map((c,i)=>[c,i]).filter(x=>x[0]!=='');if(!filled.length)continue;
+    if(filled.length===1&&last&&map.name!=null&&filled[0][1]>=map.name){last.name=(last.name+' '+filled[0][0]).replace(/\s+/g,' ');continue}
+    if(filled.length<=2&&!/^[\d.,\s$]+$/.test(filled[0][0])&&filled[0][1]<(map.name??99)){const H=tidyHead(filled[0][0]);cat=H.t;pk=H.pk}}
+  if(mode==='order')for(const o of recs){const q=o.qty!==''&&o.qty!=null?num(o.qty):o.qtyC?num(o.qtyC)*(num(o.ctn)||ctnOf(o.sku)):0;o.q=Math.round(q)}
+  return{recs:mode==='order'?recs.filter(o=>o.q>0):mode==='stock'?recs.filter(o=>o.qty!==''):recs,map,header:!!hd,meta}}
+function toItem(o,e={}){const it={sku:o.sku,name:(o.name||'').replace(/\s+/g,' ').replace(/([A-Za-z])TM\b/g,'$1™').trim()||e.name||o.sku,cat:o.cat||e.cat||'Other',price:o.price!==''&&o.price!=null?num(o.price):e.price||0,
+    ctn:o.ctn?Math.round(num(o.ctn)):e.ctn||0,cbm:o.cbm?num(o.cbm):e.cbm||0};
+  const opt={suf:o.suf,size:o.size,sizeIn:o.sizeIn,grp:o.grp,pk:o.pk,kg:o.kg?num(o.kg):o.lb?+(num(o.lb)*0.4536).toFixed(2):0,page:o.page,pos:o.pos,fcfs:/^(y|yes|1|true|x)$/i.test(o.fcfs||'')?1:0};
+  for(const k in opt){const v=opt[k];if(v!==''&&v!=null&&v!==0)it[k]=v;else if(e[k]!=null&&e[k]!==''&&!['fcfs','pos','grp','pk'].includes(k))it[k]=e[k]}return it}
+let parsed=null,book=null;
 function renderImport(){const m=im();$('#ihelp').textContent=HELP[m];$('#iseason').hidden=m!=='order';
   const L=sorted();$('#iS').innerHTML='<option value="__new">New season…</option>'+L.map(s=>`<option value="${h(s.id)}">${h(s.name)}</option>`).join('');if(ui.is&&season(ui.is))$('#iS').value=ui.is;
   $('#iName').hidden=$('#iSt').hidden=m!=='order'||$('#iS').value!=='__new';preview()}
-function preview(){const m=im(),rows=parse($('#itxt').value);if(!rows.length||!$('#itxt').value.trim()){parsed=null;$('#iprev').hidden=true;$('#ido').disabled=true;$('#isum').textContent='';return}
-  const{map,body,header}=mapCols(rows,m),fs=Object.keys(map).sort((a,b)=>map[a]-map[b]);
-  const recs=body.map(r=>{const o={};for(const f of fs)o[f]=r[map[f]]??'';o.sku=normSku(o.sku);return o}).filter(o=>o.sku&&!/^(total|sum)/i.test(o.sku));
-  parsed={m,recs};$('#iprev').hidden=false;$('#ipH').innerHTML='<tr>'+fs.map(f=>`<th>${h({sku:'SKU',name:'Product',cat:'Category',price:'Unit price',ctn:'Pcs / carton',cbm:'m³ / carton',qty:'Quantity'}[f])}</th>`).join('')+'</tr>';
-  $('#ipB').innerHTML=recs.slice(0,8).map(o=>'<tr>'+fs.map(f=>`<td${['price','ctn','cbm','qty'].includes(f)?' class="n"':''}>${h(o[f])}</td>`).join('')+'</tr>').join('');
-  const unk=m==='price'?0:recs.filter(o=>!item(o.sku)).length;
-  $('#isum').textContent=`${recs.length} rows ready${recs.length>8?' (first 8 shown)':''} · columns ${header?'matched by header':'read in order'}${unk?` · ${unk} SKUs not in your price list (kept anyway)`:''}`;$('#ido').disabled=!recs.length||!canWrite}
-$('#imode').addEventListener('change',renderImport);$('#iS').addEventListener('change',e=>{ui.is=e.target.value;renderImport()});
+function preview(){const m=im(),raw=$('#itxt').value,rows=raw.trim()?parse(raw):[];if(!rows.length){parsed=null;$('#iprev').hidden=true;$('#ido').disabled=true;$('#isum').textContent='';return}
+  const{recs,header,meta}=records(rows,m);parsed={m,recs,meta};
+  const fs=['sku','suf','name','size','cat','price','ctn','cbm','kg','fcfs','qty','qtyC'].filter(f=>recs.some(o=>o[f]!=null&&o[f]!==''&&(f!=='fcfs'||o.fcfs)));
+  $('#iprev').hidden=false;$('#ipH').innerHTML='<tr>'+fs.map(f=>`<th${['price','ctn','cbm','kg','qty','qtyC'].includes(f)?' class="n"':''}>${h(LBL[f])}</th>`).join('')+'</tr>';
+  const show=recs.slice(0,8);$('#ipB').innerHTML=show.map(o=>'<tr>'+fs.map(f=>`<td${['price','ctn','cbm','kg','qty','qtyC'].includes(f)?' class="n"':''}>${h(f==='size'&&o.sizeIn?o.size+' ('+o.sizeIn+')':o[f])}</td>`).join('')+'</tr>').join('');
+  const unk=m==='price'?0:recs.filter(o=>!item(o.sku)).length,parts=[`${fn(recs.length)} ${m==='price'?'product':'row'}${recs.length===1?'':'s'} ready${recs.length>8?' (first 8 shown)':''}`];
+  if(m==='price'){const nc=new Set(recs.map(o=>o.cat||'')).size,fc=recs.filter(o=>/^(y|yes|1|true|x)$/i.test(o.fcfs||'')).length;if(nc>1)parts.push(`${nc} categories`);if(fc)parts.push(`${fc} first come, first served`);if(meta.title)parts.push(meta.title);if(meta.eff)parts.push(meta.eff)}
+  if(m==='order')parts.push(`${fn(recs.reduce((a,o)=>a+o.q,0))} pcs`);
+  parts.push(header?'columns matched by header':'no header found: columns read in order');if(unk)parts.push(`${unk} item${unk>1?'s':''} not in your price list (kept anyway)`);
+  $('#isum').textContent=parts.join(' · ');$('#ido').disabled=!recs.length||!canWrite}
+$('#imode').addEventListener('change',()=>{$('#irep').checked=im()==='price';if(book&&!book.picked)pickSheet();renderImport()});
+$('#iS').addEventListener('change',e=>{ui.is=e.target.value;renderImport()});
 let pt;$('#itxt').addEventListener('input',()=>{clearTimeout(pt);pt=setTimeout(preview,250)});
 let xl=null;const loadXL=()=>xl||(xl=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=()=>ok(window.XLSX);s.onerror=()=>{xl=null;no(new Error('load'))};document.head.appendChild(s)}));
-$('#ifile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;$('#isum').textContent='Reading '+f.name+'…';
-  try{if(/\.xlsx?$/i.test(f.name)){const X=await loadXL(),wb=X.read(await f.arrayBuffer(),{type:'array'});$('#itxt').value=X.utils.sheet_to_csv(wb.Sheets[wb.SheetNames[0]],{FS:'\t',blankrows:false})}else $('#itxt').value=await f.text();preview()}
+const isYellow=rgb=>{if(!rgb||rgb.length<6)return false;const x=rgb.slice(-6),r=parseInt(x.slice(0,2),16),g=parseInt(x.slice(2,4),16),b=parseInt(x.slice(4,6),16);return r>=224&&g>=224&&b<=176};
+function sheetText(X,ws){if(!ws||!ws['!ref'])return'';const R=X.utils.decode_range(ws['!ref']);
+  const txt=X.utils.sheet_to_json(ws,{header:1,raw:true,defval:'',blankrows:true}).map(r=>r.map(v=>{v=String(v??'').replace(/[\t\r\n]+/g,' ').replace(/ {2,}/g,' ').trim();return v.startsWith('"')?'"'+v.replace(/"/g,'""')+'"':v}));
+  let hr=-1,sc=-1;for(let i=0;i<Math.min(txt.length,80)&&hr<0;i++){const j=txt[i].findIndex(c=>SKU.test(c));if(j>=0&&txt[i].some(c=>/desc|name|cost|price|qty/i.test(c))){hr=i;sc=j}}
+  if(hr>=0){const fl=txt.map((r,i)=>{if(i<=hr)return'';const c=ws[X.utils.encode_cell({r:R.s.r+i,c:R.s.c+sc})],s=c&&c.s;return s&&s.patternType==='solid'&&isYellow(s.fgColor&&s.fgColor.rgb)?'yes':''});
+    if(fl.some(Boolean)){const w=Math.max(...txt.map(r=>r.length));txt.forEach((r,i)=>{while(r.length<w)r.push('');r.push(i===hr?'FCFS':fl[i])})}}
+  return txt.filter(r=>r.some(Boolean)).map(r=>r.join('\t')).join('\n')}
+function pickSheet(){if(!book)return;const m=im();let bi=0,bn=-1;book.sheets.forEach((s,i)=>{const n=records(parse(s.text),m).recs.length;if(n>bn){bn=n;bi=i}});showSheet(bi)}
+function showSheet(i){book.cur=i;$('#isheet').value=String(i);$('#itxt').value=book.sheets[i].text;preview()}
+$('#isheet').addEventListener('change',e=>{if(!book)return;book.picked=true;showSheet(+e.target.value)});
+$('#ifile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;$('#isum').textContent='Reading '+f.name+'…';book=null;$('#isheet').hidden=true;
+  try{if(/\.xls[xm]?$/i.test(f.name)){$('#isum').textContent='Loading the Excel reader…';const X=await loadXL();$('#isum').textContent='Reading '+f.name+'…';
+      const wb=X.read(await f.arrayBuffer(),{type:'array',cellStyles:true});book={file:f.name,picked:false,sheets:wb.SheetNames.map(n=>({n,text:sheetText(X,wb.Sheets[n])}))};
+      $('#isheet').innerHTML=book.sheets.map((s,i)=>`<option value="${i}">Sheet: ${h(s.n)}</option>`).join('');$('#isheet').hidden=book.sheets.length<2;pickSheet()}
+    else{book={file:f.name,picked:true,sheets:[{n:f.name,text:await f.text()}]};showSheet(0)}}
   catch{$('#isum').textContent='Could not read that file. Copy the rows from Excel and paste them here instead.'}});
-$('#ido').addEventListener('click',async()=>{if(!parsed)return;const{m,recs}=parsed,rep=$('#irep').checked;$('#ido').disabled=true;
-  if(m==='price'){const items=rep?{}:clone(S.cat.items);for(const o of recs){const e=items[o.sku]||{};items[o.sku]={sku:o.sku,name:o.name||e.name||o.sku,cat:o.cat||e.cat||'Other',price:o.price!=null&&o.price!==''?num(o.price):e.price||0,ctn:o.ctn?Math.round(num(o.ctn)):e.ctn||0,cbm:o.cbm?num(o.cbm):e.cbm||0}}
-    const d={...clone(S.cat),items};delete d.sample;S.cat=d;await replace('app/catalog',d);toast(`Price list saved: ${Object.keys(items).length} products.`)}
-  if(m==='stock'){const qty=rep?{}:clone(S.stock.qty);for(const o of recs)qty[o.sku]=Math.round(num(o.qty));const d={...clone(S.stock),qty};delete d.sample;S.stock=d;await replace('app/stock',d);toast(`Stock saved for ${recs.length} SKUs.`)}
+$('#ido').addEventListener('click',async()=>{if(!parsed)return;const{m,recs,meta}=parsed,rep=$('#irep').checked,src=book?.file||'';$('#ido').disabled=true;
+  if(m==='price'){const items=rep?{}:clone(S.cat.items);for(const o of recs)items[o.sku]=toItem(o,rep?{}:items[o.sku]);
+    const d={...clone(S.cat),items,imported:Date.now()};delete d.sample;if(meta.title)d.title=meta.title;else delete d.title;if(meta.eff)d.eff=meta.eff;else delete d.eff;if(src)d.src=src;else delete d.src;
+    const size=JSON.stringify(d).length;if(size>250000){$('#ido').disabled=false;return toast(`This price list is too large to save in one piece (${Math.round(size/1024)} KB). Split it into two files.`)}
+    S.cat=d;await replace('app/catalog',d);toast(`Price list saved: ${fn(Object.keys(items).length)} products.`)}
+  if(m==='stock'){const qty=rep?{}:clone(S.stock.qty);for(const o of recs)qty[o.sku]=Math.max(0,Math.round(num(o.qty)));const d={...clone(S.stock),qty};delete d.sample;S.stock=d;await replace('app/stock',d);toast(`Stock saved for ${recs.length} items.`)}
   if(m==='order'){let id=$('#iS').value,s=season(id);if(id==='__new'){const name=$('#iName').value.trim();if(!name){$('#ido').disabled=false;return toast('Give the new season a name first.')}id='s-'+Date.now().toString(36);s={id,name,status:$('#iSt').value,lines:{},created:Date.now()};S.seasons.push(s)}
     const d={...clone(s)};delete d.id;if(rep){d.lines={};d.prices={};d.names={}}d.lines=d.lines||{};const seen={};
-    for(const o of recs){const q=Math.round(num(o.qty));d.lines[o.sku]=(seen[o.sku]?d.lines[o.sku]:0)+q;seen[o.sku]=1;if(o.price){(d.prices=d.prices||{})[o.sku]=num(o.price)}if(o.name){(d.names=d.names||{})[o.sku]=o.name}}
+    for(const o of recs){d.lines[o.sku]=(seen[o.sku]?d.lines[o.sku]:0)+o.q;seen[o.sku]=1;if(o.price!==''&&o.price!=null){(d.prices=d.prices||{})[o.sku]=num(o.price)}if(o.name){(d.names=d.names||{})[o.sku]=o.name+(o.size?' '+o.size:'')}}
     d.updated=Date.now();Object.assign(s,d);await replace('seasons/'+id,d);ui.is=id;toast(`${recs.length} lines saved to ${d.name}.`)}
-  $('#itxt').value='';$('#ifile').value='';preview();render()});
+  $('#itxt').value='';$('#ifile').value='';book=null;$('#isheet').hidden=true;preview();render()});
 
 /* ---------- dialogs ---------- */
 const DEL={};
