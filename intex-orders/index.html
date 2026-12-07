@@ -775,7 +775,9 @@ const scClean=v=>(Array.isArray(v?.rows)?v.rows:Array.isArray(v)?v:[]).map(r=>{c
   let ctn=scInt(r?.cartons),loose=scInt(r?.loose),pack=scInt(r?.pack);if(ctn==null&&loose==null&&r?.qty!=null)loose=scInt(r.qty);
   return{sku,ctn,loose,pack,no:scInt(r?.no),y:Math.min(1,Math.max(0,+r?.y||0)),sure:r?.sure!==false,note:String(r?.note||'').slice(0,160)}}).filter(r=>/\d/.test(r.sku));
 /* pieces = cartons x pack + loose pieces; a missing pack falls back to the price list's std pack and is marked for checking */
-const scStd=k=>anyItem(k)?.ctn||0;
+const scStdSrc=k=>{for(const s of sorted()){const n=S.pls[s.id]?.items?.[k]?.ctn;if(n>0)return{n,from:`${s.name}’s price list`}}
+  for(const s of sorted()){const n=s.packs?.[k]?.ctn;if(n>0)return{n,from:`${s.name}’s order`}}return{n:0,from:''}};
+const scStd=k=>scStdSrc(k).n;
 const scPack=r=>r.pack!=null?r.pack:(r.ctn>0?scStd(r.sku)||null:null);
 const scQty=r=>{const c=r.ctn||0,l=r.loose||0;if(r.ctn==null&&r.loose==null)return null;if(c>0){const p=scPack(r);if(!(p>0))return null;return c*p+l}return l};
 /* line up two independent readings of one page: same item numbers in the same order pair up; what is left pairs by position */
@@ -796,9 +798,9 @@ function scMerge(A,B,shot,page,single){const K=knownSkus(),pairs=single?(A||B).m
       else{const nt=[a.note,b.note].filter(Boolean)[0];if(nt)r.note=nt}}
     else if(single){r.why.push('Read once only: the second reading failed');if(!x.sure)r.why.push('Handwriting is unclear'+(x.note?': '+x.note:''))}
     else r.why.push('Only one of the two readings found this line'+(x.note?': '+x.note:''));
-    if(r.ctn>0&&r.pack==null)r.why.push(scStd(r.sku)?`No pack is written: the price list’s ${scStd(r.sku)} per carton is used`:'No pack is written');
+    if(r.ctn>0&&r.pack==null){const p=scStdSrc(r.sku);r.why.push(p.n?`No pack is written: ${p.n} per carton from ${p.from} is used`:'No pack is written, and this item has no pack in your price lists or orders')}
     return r})}
-const scBad=r=>!/\d/.test(r.sku||'')?'Item number is missing':r.ctn==null&&r.loose==null?'Quantity is missing':scQty(r)==null?'Pack (pieces per carton) is missing':'';
+const scBad=r=>!/\d/.test(r.sku||'')?'Item number is missing':r.ctn==null&&r.loose==null?'Quantity is missing':scQty(r)==null?'Pack is missing: not written, and not found in your price lists or orders. Type it in':'';
 const scNear=(sku,K)=>{const o=[];for(const k of K){if(k.length!==sku.length)continue;let d=0;for(let i=0;i<k.length&&d<2;i++)if(k[i]!==sku[i])d++;if(d===1)o.push(k)}return o.slice(0,3)};
 function scIssues(r,K){const bad=scBad(r),o=[];if(bad)o.push(bad);if(!r.ok){o.push(...r.why);if(!bad&&!K.has(r.sku))o.push('Item number is not in any price list')}return o}
 const scTodo=()=>{const K=knownSkus();return SC.rows.filter(r=>scIssues(r,K).length)};
@@ -807,7 +809,7 @@ function scCrop(r){if(r._c!==undefined)return r._c;const s=SC.shots.find(x=>x.id
   c.getContext('2d').drawImage(s.bmp,0,sy,s.w,bh,0,0,c.width,c.height);return r._c=c.toDataURL('image/jpeg',.8)}
 function scStatus(r,K){const is=scIssues(r,K),near=!r.ok&&/\d/.test(r.sku||'')&&!K.has(r.sku)?scNear(r.sku,K):[];
   return is.length?`<span class="st sent">Check</span><small>${is.map(h).join(' · ')}</small><div class="acts" style="justify-content:flex-start;margin-top:6px">${near.map(k=>`<button type="button" data-use="${h(k)}">Use ${h(k)}</button>`).join('')}${scBad(r)?'':'<button type="button" data-ok="1">Looks right</button>'}</div>`
-    :`<span class="st received">${r.ok?'Checked':'Both readings agree'}</span>${r.note?`<small>${h(r.note)}</small>`:''}${!K.has(r.sku)?'<small>Not in any price list (kept anyway)</small>':''}${r.ctn>0&&r.pack>0&&scStd(r.sku)&&scStd(r.sku)!==r.pack?`<small>Price list says ${scStd(r.sku)} per carton; the ${r.pack} written on the page is used</small>`:''}`}
+    :`<span class="st received">${r.ok?'Checked':'Both readings agree'}</span>${r.note?`<small>${h(r.note)}</small>`:''}${!K.has(r.sku)?'<small>Not in any price list (kept anyway)</small>':''}${r.ctn>0&&r.pack>0&&scStd(r.sku)&&scStd(r.sku)!==r.pack?`<small>${h(scStdSrc(r.sku).from)} says ${scStd(r.sku)} per carton; the ${r.pack} written on the page is used</small>`:''}`}
 function scGaps(){const by={};for(const r of SC.rows)if(r.p&&r.no>0)(by[r.p]=by[r.p]||[]).push(r.no);const o=[];
   for(const[p,ns]of Object.entries(by)){const st=new Set(ns),miss=[];for(let i=Math.min(...ns);i<Math.max(...ns);i++)if(!st.has(i))miss.push(i);if(miss.length&&miss.length<=12)o.push(`page ${p}: line${miss.length>1?'s':''} ${miss.join(', ')} of the margin numbering ${miss.length>1?'were':'was'} not read — check the paper and add ${miss.length>1?'them':'it'}`)}
   return o.length?` · <span class="warn">${h(o.join('; '))}</span>`:''}
