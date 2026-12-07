@@ -329,7 +329,8 @@ nav a{gap:8px;white-space:nowrap}nav svg{width:18px;height:18px;flex:none;fill:n
         <input id="iName" placeholder="Season name, e.g. Season 2026" aria-label="New season name">
         <select id="iSt" aria-label="Status of new season"><option value="received">Received (past season)</option><option value="draft">Draft</option><option value="sent">Sent to factory</option><option value="confirmed">Confirmed</option></select>
       </div>
-      <div class="tools"><span class="seg"><label><input type="checkbox" id="irep" checked> <span id="irepL">Replace this season’s price list</span></label></span></div>
+      <div class="tools" id="istkW" hidden><label class="muted" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">When an item is already in my stock <select id="istk" aria-label="How to save this stock file"><option value="add">Add the file’s pieces to it</option><option value="set">Overwrite it with the file’s count</option><option value="rep">Replace all my stock with this file</option></select></label></div>
+      <div class="tools" id="irepW"><span class="seg"><label><input type="checkbox" id="irep" checked> <span id="irepL">Replace this season’s price list</span></label></span></div>
       <textarea id="itxt" placeholder="ITEM#	SUFFIX	SIZE	SIZE	DESCRIPTION	STD PACK	PACK WT.KG	CTN. CBM	COST EACH"></textarea>
       <div class="sheet" id="iprev" hidden><div class="scroll"><table><thead id="ipH"></thead><tbody id="ipB"></tbody></table></div></div>
       <div class="tools"><button class="pri w" id="ido" type="button" disabled>Import</button><span class="muted" id="isum"></span></div>
@@ -594,12 +595,12 @@ function renderStock(){stockTot();if(busyIn('#kT')){dirty.kT=1;return}const s=st
 const SCM={add:'Added to stock',set:'Set these items',rep:'Replaced all stock'};
 const scList=()=>Object.entries(S.stock.scans||{}).map(([id,c])=>({id,...c})).sort((a,b)=>(b.at||0)-(a.at||0));
 function scLog(){const L=scList();$('#scLog').hidden=!L.length;
-  $('#scLogB').innerHTML=L.map((c,i)=>{const can=c.mode==='add'||i===0;return`<div class="orow"><div><b>${h(c.place||'Scan')}</b> · ${h(SCM[c.mode]||'')}<small>${h(new Date(c.at||0).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'}))} · ${fn(c.n)} items · ${fn(c.pcs)} pcs${c.pages?` · ${fn(c.pages)} page${c.pages>1?'s':''}`:''}</small></div>
+  $('#scLogB').innerHTML=L.map((c,i)=>{const can=c.mode==='add'||i===0;return`<div class="orow"><div><b>${h(c.place||(c.pages?'Scan':'Stock file'))}</b> · ${h(SCM[c.mode]||'')}<small>${h(new Date(c.at||0).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'}))} · ${fn(c.n)} items · ${fn(c.pcs)} pcs${c.pages?` · ${fn(c.pages)} page${c.pages>1?'s':''}`:''}</small></div>
     <button type="button" class="w" data-undo="${h(c.id)}"${can?'':' disabled title="Undo the newer counts first"'}>Undo</button></div>`}).join('')}
 $('#scLogB').addEventListener('click',async e=>{const b=e.target.closest('[data-undo]');if(!b)return;const c=(S.stock.scans||{})[b.dataset.undo];if(!c)return;
   if(!await ask('Undo this count?',c.mode==='add'?`${fn(c.pcs)} pcs of ${fn(c.n)} items are taken back out of your stock.`:'Your stock goes back to what it was before this count was saved.','Undo'))return;
   const d=clone(S.stock);d.qty=d.qty||{};
-  if(c.mode==='add')for(const[k,v]of Object.entries(c.lines||{}))d.qty[k]=Math.max(0,(d.qty[k]||0)-v);
+  if(c.mode==='add')for(const[k,v]of Object.entries(c.lines||{})){d.qty[k]=Math.max(0,(d.qty[k]||0)-v);if(!d.qty[k]&&!anyItem(k))delete d.qty[k]}
   else if(c.mode==='rep')d.qty=clone(c.prev);else for(const k of Object.keys(c.lines||{}))d.qty[k]=c.prev?.[k]||0;
   delete d.scans[b.dataset.undo];S.stock=d;await replace('app/stock',d);renderStock();toast('Count undone.')});
 $('#sq').addEventListener('input',e=>{ui.sq=e.target.value;renderStock()});
@@ -611,12 +612,12 @@ const SKU=/^(sku|item|code|model|art(icle)?|ref)\b|item ?#|item ?no/i;
 const FIELDS={
   price:[['sku',SKU],['suf',/^suffix|^variant/i],['fcfs',/^fcfs$/i],['kg',/kg/i],['lb',/\blb|\bwt\b|weight/i],['cbm',/cbm|m3|m³|volume/i],['cuft',/cube|cuft|cbft|cu\.? ?ft/i],
     ['price',/^(?!total|order).*(cost|price|fob|rate|usd|us\$)/i],['ctn',/^std|pcs.*(ctn|carton|box)|(ctn|carton) ?(qty|pcs|size)|^pack|inner|per (ctn|carton)/i],['size',/size|dimension/i],['cat',/^(cat|categ|group|family|range)/i],['name',/name|desc|product|title/i],['page',/^page$/i]],
-  stock:[['sku',SKU],['suf',/^suffix/i],['qty',/qty|quant|stock|hand|pcs|units|balance|available/i],['name',/name|desc|product/i]],
+  stock:[['sku',SKU],['suf',/^suffix/i],['ctn',/^pc'?s?\.? ?\/|pc'?s.*(ctn|carton|box)|^std|^pack|per (ctn|carton|box)|تعبئة/i],['qtyC',/(stock|qty|quant|wh|hand|balance).*(ctn|carton|box)|^(ctn|carton|box)(es|'?s)?( ?qty)?$|كرات/i],['loose',/loose|حبة|حبه/i],['qty',/qty|quant|stock|hand|pcs|units|balance|available/i],['name',/name|desc|product/i]],
   order:[['sku',SKU],['suf',/^suffix/i],['cuft',/cube|cuft|cbft|cu\.? ?ft/i],['cbm',/^(total )?(cbm|m3|m³)/i],['qtyC',/(qty|order).*(ctn|carton)|^(ctn|carton)s? ?qty/i],['qty',/qty|quant|order|pcs|units|amount/i],['ctn',/^std|pcs.*(ctn|carton)|^pack|inner/i],['price',/^(?!total).*(cost|price|fob|rate)/i],['size',/size/i],['name',/name|desc|product/i]]};
 const POS={price:['sku','name','cat','price','ctn','cbm'],stock:['sku','qty'],order:['sku','qty','price']};
-const LBL={sku:'Item #',suf:'Suffix',name:'Description',size:'Size',cat:'Category',price:'Cost each',ctn:'Std pack',cbm:'m³ / ctn',kg:'kg / ctn',fcfs:'FCFS',qty:'Qty (pcs)',qtyC:'Qty (ctn)'};
+const LBL={sku:'Item #',suf:'Suffix',name:'Description',size:'Size',cat:'Category',price:'Cost each',ctn:'Std pack',cbm:'m³ / ctn',kg:'kg / ctn',fcfs:'FCFS',qty:'Qty (pcs)',qtyC:'Qty (ctn)',loose:'Loose pcs',q:'Total pcs'};
 const HELP={price:'Each season has its own price list. Upload the Intex price list for that season exactly as it comes: the header row is found wherever it is, section headings become categories, extra description lines are joined to their item, and yellow first-come-first-served rows are flagged. The season is picked from the year in the list’s title; change it if needed.',
-  stock:'Columns: item # (SKU) and quantity in stock, in pieces. Merge updates only the items in your file.',
+  stock:'Columns: item # and the quantity in stock. A warehouse report with cartons and pieces per carton works too: pieces = cartons × pack (+ loose pieces). If the pack column is empty, the pack comes from your price lists, then from your orders. By default the file is added to your stock, so an item that is already there gets the new pieces on top.',
   order:'Columns: item # and quantity ordered, in pieces (or cartons, multiplied by the std pack). Works with Intex’s order acknowledgement PDF (O/A), the Order Entry Program sheet, and a price list whose ORDER EACH column is filled in. The prices on the order are kept with the season. Each O/A is remembered, so importing the same O/A again updates its lines instead of adding them twice.'};
 const im=()=>document.querySelector('input[name=im]:checked').value;
 const cell=(r,i)=>i==null?'':String(r[i]??'').trim();
@@ -651,7 +652,10 @@ function records(rows,mode,s){const hd=findHeader(rows,mode),meta={};let map,bod
     if(mode!=='price')continue;
     if(filled.length<=2&&!/^[\d.,\s$]+$/.test(filled[0][0])&&filled[0][1]<(map.name??99)){const H=tidyHead(filled[0][0]);cat=H.t;pk=H.pk}}
   if(mode==='order')for(const o of recs){const q=o.qty!==''&&o.qty!=null?num(o.qty):o.qtyC?num(o.qtyC)*(num(o.ctn)||ctnOf(s,o.sku)):0;o.q=Math.round(q)}
-  return{recs:mode==='order'?recs.filter(o=>o.q>0):mode==='stock'?recs.filter(o=>o.qty!==''):recs,map,header:!!hd,meta}}
+  if(mode==='stock')for(const o of recs){const c=o.qtyC!=null&&o.qtyC!==''?num(o.qtyC):null,l=o.loose?num(o.loose):0;
+    if(c!=null){let pk=num(o.ctn);if(!(pk>0)){const std=c>0?scStdSrc(o.sku):null;if(std&&std.n>0){pk=std.n;o.ctn=String(pk);o.pkFrom=std.from}else{pk=1;if(c>0)o.noPack=true}}o.q=Math.max(0,Math.round(c*pk+l))}
+    else if(o.qty!=null&&o.qty!=='')o.q=Math.max(0,Math.round(num(o.qty)+l));else if(l)o.q=Math.round(l)}
+  return{recs:mode==='order'?recs.filter(o=>o.q>0):mode==='stock'?recs.filter(o=>o.q!=null):recs,map,header:!!hd,meta}}
 function toItem(o,e={}){const it={sku:o.sku,name:(o.name||'').replace(/\s+/g,' ').replace(/([A-Za-z])TM\b/g,'$1™').trim()||e.name||o.sku,cat:o.cat||e.cat||'Other',price:o.price!==''&&o.price!=null?num(o.price):e.price||0,
     ctn:o.ctn?Math.round(num(o.ctn)):e.ctn||0,cbm:o.cbm?num(o.cbm):e.cbm||0};
   const opt={suf:o.suf,size:o.size,sizeIn:o.sizeIn,pk:o.pk,kg:o.kg?num(o.kg):o.lb?+(num(o.lb)*0.4536).toFixed(2):0,page:o.page,pos:o.pos,fcfs:/^(y|yes|1|true|x)$/i.test(o.fcfs||'')?1:0};
@@ -673,7 +677,7 @@ function entries(m){
   if(files.length)return files.map(e=>{const sid=m==='stock'?'':ui.isPicked&&files.length===1&&!e.sidPicked&&season(ui.is)?(e.sid=ui.is):eSid(e,m),tgt=season(sid);return{e,...records(parse(eText(e)),m,tgt),sid,tgt,src:e.file}});
   const raw=$('#itxt').value;if(!raw.trim())return[];if(m!=='stock')guessSeason(records(parse(raw),m,null).meta);
   const v=$('#iS').value,sid=m==='stock'?'':v==='__new'?'__new:'+$('#iName').value.trim():v,tgt=season(sid);return[{e:null,...records(parse(raw),m,tgt),sid,tgt,src:'',st:$('#iSt').value}]}
-function renderImport(){const m=im();$('#ihelp').textContent=HELP[m];
+function renderImport(){const m=im();$('#ihelp').textContent=HELP[m];$('#istkW').hidden=m!=='stock';$('#irepW').hidden=m==='stock';
   $('#irepL').textContent=m==='price'?'Replace the season’s price list (otherwise merge into it)':m==='order'?'Replace the season’s whole order (otherwise add these lines to it)':'Replace all stock (otherwise update only these items)';
   const L=sorted(),sel=$('#iS');opts(sel,L,null,null,s=>s.name+(m==='price'?(ownPL(s)?' (has a price list)':' (no price list)'):''));sel.insertAdjacentHTML('afterbegin','<option value="__new">New season…</option>');
   sel.value=ui.is&&(ui.is==='__new'||season(ui.is))?ui.is:(L[0]?.id||'__new');
@@ -681,7 +685,7 @@ function renderImport(){const m=im();$('#ihelp').textContent=HELP[m];
 function guessSeason(meta){if(ui.isPicked)return;const y=yearFor(meta,'');if(!y)return;const s=sorted().find(x=>yearOf(x.name)===y);
   if(s)ui.is=s.id;else{ui.is='__new';ui.iName=`Season ${y}`;ui.iSt=newStatus(y)}
   const sel=$('#iS');sel.value=ui.is;$('#iName').hidden=$('#iSt').hidden=ui.is!=='__new';if(ui.is==='__new'){$('#iName').value=ui.iName;$('#iSt').value=ui.iSt}}
-const NUMF=['price','ctn','cbm','kg','qty','qtyC'];
+const NUMF=['price','ctn','cbm','kg','qty','qtyC','loose','q'];
 function preview(){const m=im(),X=entries(m),one=X.length===1?X[0]:null,good=X.filter(x=>x.recs.length),L=sorted(),rep=$('#irep');parsed={m,X:good};
   $('#iq').hidden=!files.length;if(!files.length)$('#iqB').innerHTML='';$('#itxt').hidden=files.length>1;$('#iseason').hidden=m==='stock'||files.length>0;
   const sh=files.length===1&&files[0].sheets.length>1;$('#isheet').hidden=!sh;if(sh){$('#isheet').innerHTML=files[0].sheets.map((s,i)=>`<option value="${i}">Sheet: ${h(s.n)}</option>`).join('');$('#isheet').value=String(files[0].cur||0)}
@@ -689,8 +693,8 @@ function preview(){const m=im(),X=entries(m),one=X.length===1?X[0]:null,good=X.f
     $('#iqB').innerHTML=X.map((x,i)=>{const pcs=m==='order'?x.recs.reduce((a,o)=>a+o.q,0):0,val=m==='order'?x.recs.reduce((a,o)=>a+o.q*(num(o.price)||0),0):0,mt=x.meta;
       const what=!x.recs.length?'<span class="warn">Nothing readable for this import type</span>':h(m==='order'?(mt.oa?`O/A ${mt.oa}${mt.po?` · P/O ${mt.po}`:''}${mt.odate?` · ${mt.odate}`:''}`:'Order file'):m==='price'?[mt.title||'Price list',mt.eff].filter(Boolean).join(' · '):'Stock count');
       return`<tr data-i="${i}"><td><b>${h(x.src)}</b></td><td>${what}</td><td>${m==='stock'?'—':`<select class="qs" aria-label="Season for ${h(x.src)}">${L.map(s=>`<option value="${h(s.id)}"${s.id===x.sid?' selected':''}>${h(s.name)}</option>`).join('')}${news.map(v=>`<option value="${h(v)}"${v===x.sid?' selected':''}>New: ${h(v.slice(6))}</option>`).join('')}<option value="__ask">New season…</option></select>`}</td>
-      <td class="n">${fn(x.recs.length)}</td><td class="n">${m==='order'?fn(pcs):'—'}</td><td class="n">${val?money(val):'—'}</td><td><div class="acts"><button type="button" class="w qx" aria-label="Remove ${h(x.src)} from the list">Remove</button></div></td></tr>`}).join('')}
-  if(one&&one.recs.length){const recs=one.recs,fs=['sku','suf','name','size','cat','price','ctn','cbm','kg','fcfs','qty','qtyC'].filter(f=>recs.some(o=>o[f]!=null&&o[f]!==''&&(f!=='fcfs'||o.fcfs)));
+      <td class="n">${fn(x.recs.length)}</td><td class="n">${m==='order'?fn(pcs):m==='stock'?fn(x.recs.reduce((a,o)=>a+o.q,0)):'—'}</td><td class="n">${val?money(val):'—'}</td><td><div class="acts"><button type="button" class="w qx" aria-label="Remove ${h(x.src)} from the list">Remove</button></div></td></tr>`}).join('')}
+  if(one&&one.recs.length){const recs=one.recs,fs=['sku','suf','name','size','cat','price','ctn','cbm','kg','fcfs','qty','qtyC','loose',...(m==='stock'&&recs.some(o=>o.qtyC)?['q']:[])].filter(f=>recs.some(o=>o[f]!=null&&o[f]!==''&&(f!=='fcfs'||o.fcfs)));
     $('#iprev').hidden=false;$('#ipH').innerHTML='<tr>'+fs.map(f=>`<th${NUMF.includes(f)?' class="n"':''}>${h(LBL[f])}</th>`).join('')+'</tr>';
     $('#ipB').innerHTML=recs.slice(0,8).map(o=>'<tr>'+fs.map(f=>`<td${NUMF.includes(f)?' class="n"':''}>${h(f==='size'&&o.sizeIn?o.size+' ('+o.sizeIn+')':o[f])}</td>`).join('')+'</tr>').join('')}else $('#iprev').hidden=true;
   $('#ido').textContent=good.length>1?`Import ${good.length} files`:'Import';
@@ -713,12 +717,16 @@ function preview(){const m=im(),X=entries(m),one=X.length===1?X[0]:null,good=X.f
         if(dup.length)parts.push(`${dup.join(', ')} ${dup.length>1?'are':'is'} already in ${t.name}: ${dup.length>1?'their':'its'} lines will be updated, not added twice`);
         if(n&&dup.length<xs.length)parts.push(xs.some(x=>okey(x.meta,x.src))?`added to ${t.name}’s order${have.length?` (it already has ${have.join(', ')})`:` (it already has ${fn(n)} lines)`}`:`${t.name} already has ${fn(n)} order line${n>1?'s':''}: items pasted here overwrite theirs`)}
       const its=itemsOf(t),unk=new Set(xs.flatMap(x=>x.recs).filter(o=>!its[o.sku]).map(o=>o.sku)).size;if(unk)parts.push(`${unk} item${unk>1?'s':''} not in ${t.name}’s price list (kept anyway)`)}}
-  if(m==='stock'){const unk=new Set(good.flatMap(x=>x.recs).filter(o=>!anyItem(o.sku)).map(o=>o.sku)).size;if(unk)parts.push(`${unk} item${unk>1?'s':''} not in any price list (kept anyway)`)}
+  if(m==='stock'){const all=good.flatMap(x=>x.recs),sm=$('#istk').value,tot=all.reduce((a,o)=>a+o.q,0),ks=new Set(all.map(o=>o.sku)),had=[...ks].filter(k=>S.stock.qty[k]>0).length,np=all.filter(o=>o.noPack).length,pf=all.filter(o=>o.pkFrom).length;
+    parts.push(`${fn(tot)} pcs`);if(all.some(o=>o.qtyC))parts.push('pieces = cartons × pack');if(ks.size<all.length)parts.push(`${fn(all.length-ks.size)} repeated item line${all.length-ks.size>1?'s':''} added together`);
+    if(pf)parts.push(`${fn(pf)} row${pf>1?'s':''} with no pack: taken from your price lists or orders`);if(np)parts.push(`${fn(np)} row${np>1?'s have':' has'} no pack anywhere: cartons counted as single pieces, check them`);
+    parts.push(sm==='add'?(had?`${fn(had)} item${had>1?'s are':' is'} already in your stock: the new pieces are added on top`:'added to your stock'):sm==='set'?(had?`${fn(had)} item${had>1?'s':''} already in stock will be overwritten`:'these items are set to this count'):'all other stock is set to zero');
+    const unk=new Set(all.filter(o=>!anyItem(o.sku)).map(o=>o.sku)).size;if(unk)parts.push(`${unk} item${unk>1?'s':''} not in any price list (kept anyway)`)}
   if(one&&one.recs.length)parts.push(one.header?'columns matched by header':'no header found: columns read in order');
   $('#isum').textContent=parts.join(' · ');$('#ido').disabled=!good.length||!canWrite}
 $('#imode').addEventListener('change',()=>{$('#irep').checked=im()==='price';ui.repFor=null;for(const e of files)if(!e.picked)e.cur=bestSheet(e,im());syncFiles();renderImport()});
 $('#iS').addEventListener('change',e=>{ui.is=e.target.value;ui.isPicked=true;renderImport()});
-$('#iName').addEventListener('input',e=>{ui.iName=e.target.value;preview()});$('#iSt').addEventListener('change',e=>{ui.iSt=e.target.value});$('#irep').addEventListener('change',preview);
+$('#iName').addEventListener('input',e=>{ui.iName=e.target.value;preview()});$('#iSt').addEventListener('change',e=>{ui.iSt=e.target.value});$('#irep').addEventListener('change',preview);$('#istk').addEventListener('change',preview);
 let pt;$('#itxt').addEventListener('input',()=>{if(book)book.sheets[book.cur||0].text=$('#itxt').value;clearTimeout(pt);pt=setTimeout(preview,250)});
 $('#iqB').addEventListener('change',async e=>{const sel=e.target.closest('.qs');if(!sel)return;const en=files[+sel.closest('tr').dataset.i];if(!en)return;let v=sel.value;
   if(v==='__ask'){const y=yearFor(records(parse(eText(en)),im(),null).meta,en.file)||new Date().getFullYear();const nm=await askText('New season','Name',`Season ${y}`);if(!nm){preview();return}
@@ -816,7 +824,8 @@ function buildPL(s,xs,rep){const items=rep?{}:clone(ownPL(s)?.items||{}),d={...(
   let first=true;for(const{recs,meta,src}of xs){for(const o of recs)items[o.sku]=toItem(o,items[o.sku]||{});if(first||!d.title){d.title=meta.title||(first?'':d.title)||d.title||'';d.eff=meta.eff||d.eff||''}first=false}
   d.src=xs.map(x=>x.src).filter(Boolean).join(', ')||d.src||'';return d}
 async function importAll(X,m,rep){
-  if(m==='stock'){const qty=rep?{}:clone(S.stock.qty);let n=0;for(const x of X)for(const o of x.recs){qty[o.sku]=Math.max(0,Math.round(num(o.qty)));n++}const d={...clone(S.stock),qty};S.stock=d;await replace('app/stock',d);return`Stock saved for ${fn(n)} items.`}
+  if(m==='stock'){const mode=$('#istk').value,add={};for(const x of X)for(const o of x.recs)add[o.sku]=(add[o.sku]||0)+o.q;
+    const msg=await saveCount(add,mode,X.map(x=>x.src).filter(Boolean).join(', ')||'Pasted stock',0);$('#istk').value='add';return msg}
   const G=new Map();for(const x of X){const s=await ensureSeason(x.sid,x.st);if(!s)return'';if(!G.has(s))G.set(s,[]);G.get(s).push(x)}
   const docs=[];for(const[s,xs]of G){const d=m==='price'?buildPL(s,xs,rep):buildOrder(s,xs,rep),size=JSON.stringify(d).length;
     if(size>250000){toast(`${s.name}: this ${m==='price'?'price list':'order'} is too large to save in one piece (${Math.round(size/1024)} KB). Split the file and try again.`);return''}docs.push([s,d])}
@@ -958,18 +967,20 @@ async function scRead(){if(SC.busy||!sampler)return;SC.busy=true;SC.ctl=new Abor
     catch(e){const c=e?.code;s.state='error';s.msg=SCERR[c]||'Could not read this page. Press Read to try again.';if(['cancelled','not_granted','rate_limited','session_expired','sampling_disabled','not_declared','images_unavailable'].includes(c))stop=true}}
   SC.busy=false;SC.ctl=null;const bad=SC.shots.filter(s=>s.state==='error');$('#scProg').textContent=bad.length?bad[0].msg:SC.rows.length?'Done. Check the sheet below against your pages.':'';renderScan();if(SC.rows.length&&!bad.length)$('#scRev').scrollIntoView({behavior:'smooth',block:'start'})}
 $('#scRead').addEventListener('click',scRead);$('#scStop').addEventListener('click',()=>SC.ctl?.abort());
+/* save a count (scan or stock file): add to, set, or replace the stock, and keep it in the list of saved counts */
+async function saveCount(add,mode,place,pages){const old=S.stock.qty||{},n=Object.keys(add).length,pcs=Object.values(add).reduce((a,b)=>a+b,0);
+  const qty=mode==='rep'?{}:clone(old),prev=mode==='rep'?clone(old):{};
+  for(const[k,v]of Object.entries(add)){if(mode==='set')prev[k]=old[k]||0;qty[k]=mode==='add'?(old[k]||0)+v:v}
+  const scans=clone(S.stock.scans);scans['c'+Date.now().toString(36)]={at:Date.now(),mode,place:String(place||'').slice(0,80),pages:pages||0,n,pcs,lines:add,...(mode==='add'?{}:{prev})};
+  const ids=Object.keys(scans).sort((a,b)=>(scans[b].at||0)-(scans[a].at||0));for(const id of ids.slice(12))delete scans[id];for(const id of ids.slice(1))if(scans[id]&&scans[id].mode==='rep')delete scans[id].prev;
+  const d={...clone(S.stock),qty,scans};S.stock=d;await replace('app/stock',d);return mode==='add'?`${fn(pcs)} pcs added to your stock (${fn(n)} items).`:`Stock saved for ${fn(n)} items.`}
 $('#scGo').addEventListener('click',async()=>{if(scTodo().length||!SC.rows.length)return;const mode=document.querySelector('input[name=scm]:checked')?.value||'add',add={};
   for(const r of SC.rows)add[r.sku]=(add[r.sku]||0)+scQty(r);const n=Object.keys(add).length,pcs=Object.values(add).reduce((a,b)=>a+b,0),old=S.stock.qty||{},had=Object.keys(add).filter(k=>old[k]>0).length;
   const msg=mode==='rep'?`Every item not on these pages is set to zero. ${fn(n)} items, ${fn(pcs)} pcs.`:
     mode==='set'?`${fn(n)} items are set to this count (${fn(pcs)} pcs)${had?`; ${fn(had)} of them already have stock, which is overwritten`:''}. Items not on these pages keep their stock.`:
     `${fn(pcs)} pcs of ${fn(n)} items are added to your stock.${had?` ${fn(had)} of these items are already in stock from another count, so the new pieces are added on top.`:''}`;
   if(!await ask(mode==='rep'?'Replace all my stock with this count?':mode==='set'?`Set ${fn(n)} items to this count?`:`Add ${fn(n)} items to my stock?`,msg,mode==='add'?'Add to stock':'Save'))return;
-  const qty=mode==='rep'?{}:clone(old),prev=mode==='rep'?clone(old):{};
-  for(const[k,v]of Object.entries(add)){if(mode==='set')prev[k]=old[k]||0;qty[k]=mode==='add'?(old[k]||0)+v:v}
-  const scans=clone(S.stock.scans);scans['c'+Date.now().toString(36)]={at:Date.now(),mode,place:$('#scPlace').value.trim(),pages:new Set(SC.rows.map(r=>r.p)).size,n,pcs,lines:add,...(mode==='add'?{}:{prev})};
-  const ids=Object.keys(scans).sort((a,b)=>(scans[b].at||0)-(scans[a].at||0));for(const id of ids.slice(12))delete scans[id];for(const id of ids.slice(1))if(scans[id]&&scans[id].mode==='rep')delete scans[id].prev;
-  const d={...clone(S.stock),qty,scans};S.stock=d;await replace('app/stock',d);SC.rows=[];SC.shots=[];scSave();$('#scPlace').value='';document.querySelector('input[name=scm][value=add]').checked=true;go('stock');
-  toast(mode==='add'?`${fn(pcs)} pcs added to your stock (${fn(n)} items).`:`Stock saved for ${fn(n)} items from your scan.`)});
+  const done=await saveCount(add,mode,$('#scPlace').value.trim(),new Set(SC.rows.map(r=>r.p)).size);SC.rows=[];SC.shots=[];scSave();$('#scPlace').value='';document.querySelector('input[name=scm][value=add]').checked=true;go('stock');toast(done)});
 
 /* ---------- charts ---------- */
 const tipEl=$('#tip');const hideTip=()=>tipEl.classList.remove('on');
