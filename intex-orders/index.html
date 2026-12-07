@@ -109,6 +109,7 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 .warn{color:var(--coral);font-weight:600}.plinfo .warn{color:#ffd2c8}
 small.up{color:var(--coral)}small.down{color:var(--ok)}
 .note.info{background:color-mix(in srgb,var(--aqua) 14%,var(--paper));border-color:color-mix(in srgb,var(--aqua) 45%,transparent)}
+.orow{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line)}.orow small{display:block;color:var(--mute)}.orow button{flex:none}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -158,6 +159,7 @@ small.up{color:var(--coral)}small.down{color:var(--ok)}
       <button id="fillSug" class="w" type="button">Fill suggested</button>
       <button id="copyO" type="button">Copy order</button>
       <button id="csvO" type="button" hidden>Download CSV</button>
+      <button id="delO" class="w" type="button">Delete order…</button>
     </div>
     <p class="muted" id="lockMsg" hidden>This order is no longer a draft, so quantities are locked. Set the status back to Draft to change them.</p>
     <div class="sheet"><div class="scroll"><table id="oT" style="min-width:860px">
@@ -200,8 +202,8 @@ small.up{color:var(--coral)}small.down{color:var(--ok)}
   </section>
 
   <section id="v-import" hidden>
-    <h2>Import from Excel or CSV</h2>
-    <p class="muted">Choose an Excel (.xlsx), PDF, .csv or .txt file, or paste rows copied from Excel. PDFs must contain real text (not a scan); yellow first-come-first-served marks are only read from Excel files.</p>
+    <h2>Import files</h2>
+    <p class="muted">Choose one or several Excel (.xlsx), PDF, .csv or .txt files, or paste rows copied from Excel. Choose again to add more files to the list. PDFs must contain real text (not a scan); yellow first-come-first-served marks are only read from Excel files.</p>
     <div class="steps">
       <div class="seg" id="imode">
         <label><input type="radio" name="im" value="price" checked> Season price list</label>
@@ -209,7 +211,8 @@ small.up{color:var(--coral)}small.down{color:var(--ok)}
         <label><input type="radio" name="im" value="stock"> My stock</label>
       </div>
       <p class="muted" id="ihelp"></p>
-      <div class="tools"><input type="file" id="ifile" accept=".xlsx,.xlsm,.xls,.pdf,.csv,.txt,.tsv"><select id="isheet" aria-label="Sheet to import" hidden></select></div>
+      <div class="tools"><input type="file" id="ifile" multiple accept=".xlsx,.xlsm,.xls,.pdf,.csv,.txt,.tsv"><select id="isheet" aria-label="Sheet to import" hidden></select></div>
+      <div class="sheet" id="iq" hidden><table class="stack"><thead><tr><th>File</th><th>Contents</th><th>Season</th><th class="n">Rows</th><th class="n">Pieces</th><th class="n">Value</th><th></th></tr></thead><tbody id="iqB"></tbody></table></div>
       <div id="iseason" class="tools">
         <label class="muted" style="display:flex;gap:8px;align-items:center">For season <select id="iS" aria-label="Season to import into"></select></label>
         <input id="iName" placeholder="Season name, e.g. Season 2026" aria-label="New season name">
@@ -332,7 +335,7 @@ function summary(){const t=season(ui.t),r=season(ui.r),T=totals(t),B=BOX[ui.box]
   pi.innerHTML=own?`Price list: <b>${h(plLabel(own))}</b> · ${fn(Object.keys(own.items).length)} products`:
     src?`<span class="warn">${h(t.name)} has no price list yet</span> — using ${h(src.name)}’s prices for now. <a href="#import" data-imp="${h(t.id)}">Import ${h(t.name)}’s price list</a>`:
     `<span class="warn">No price list yet.</span> <a href="#import" data-imp="${h(t.id)}">Import ${h(t.name)}’s price list</a>`}
-document.addEventListener('click',e=>{const a=e.target.closest('[data-imp]');if(!a)return;e.preventDefault();go('import',()=>{ui.is=a.dataset.imp;ui.isPicked=true;document.querySelector('input[name=im][value=price]').checked=true})});
+document.addEventListener('click',e=>{const a=e.target.closest('[data-imp]');if(!a)return;e.preventDefault();go('import',()=>{ui.is=a.dataset.imp;ui.isPicked=true;document.querySelector('input[name=im][value=price]').checked=true;$('#irep').checked=true})});
 
 function renderOrder(){pickSeasons();LS.set('t',ui.t);LS.set('r',ui.r);const L=sorted();
   opts($('#tSel'),L,ui.t,L.length?null:'No seasons yet');opts($('#rSel'),L.filter(s=>s.id!==ui.t),ui.r,L.length>1?null:'Nothing');
@@ -372,12 +375,13 @@ $('#boxSel').value=ui.box;$('#boxSel').addEventListener('change',e=>{ui.box=e.ta
 $('#stSel').addEventListener('change',e=>{const t=season(ui.t);if(!t)return;const v=e.target.value,p={status:v,updated:Date.now()};
   if(v!=='draft'){p.prices={};for(const k in t.lines||{})if(t.lines[k]>0&&t.prices?.[k]==null)p.prices[k]=itemIn(t,k)?.price||0}
   merge(t,p);patch('seasons/'+t.id,p);flush('seasons/'+t.id);renderOrder();toast(v==='draft'?'Back to draft: quantities unlocked.':`Marked ${STAT[v]}. Prices are frozen for this order.`)});
+$('#delO').addEventListener('click',()=>{const t=season(ui.t);if(!t)return toast('Pick a season first.');ordersDlg(t)});
 $('#fillSug').addEventListener('click',async()=>{const t=season(ui.t),r=season(ui.r);if(!t||t.status!=='draft')return toast('Pick a draft season first.');if(!r)return toast('Pick a season to compare with first.');
   const add={};for(const k of Object.keys(r.lines||{})){const s=sugOf(k,r,t);if(s&&!(t.lines?.[k]>0))add[k]=s}
   const n=Object.keys(add).length;if(!n)return toast('Nothing to fill: every suggested line already has a quantity.');
   if(!await ask(`Fill ${n} empty lines with suggestions?`,`Uses ${r.name} minus your stock, rounded up to cartons. Lines you already typed stay as they are.`,'Fill'))return;
   t.lines=merge(t.lines||{},add);patch('seasons/'+t.id,{lines:add,updated:Date.now()});renderOrder();toast(`Filled ${n} lines.`)});
-function orderRows(){const t=season(ui.t);return Object.entries(t?.lines||{}).filter(([,q])=>q>0).sort((a,b)=>cmpIn(t)(a[0],b[0])).map(([k,q])=>{const i=itemIn(t,k)||anyItem(k)||{},c=Math.ceil(q/ctnOf(t,k));return{k,i,name:nameOf(t,k),q,c,p:priceOf(t,k),cbm:c*(i.cbm||0),kg:c*(i.kg||0)}})}
+function orderRows(){const t=season(ui.t);return Object.entries(t?.lines||{}).filter(([,q])=>q>0).sort((a,b)=>cmpIn(t)(a[0],b[0])).map(([k,q])=>{const i=itemIn(t,k)||anyItem(k)||{},c=Math.ceil(q/ctnOf(t,k));return{k,i:{...i,ctn:i.ctn||ctnOf(t,k),cbm:i.cbm||cbmOf(t,k)},name:nameOf(t,k),q,c,p:priceOf(t,k),cbm:c*cbmOf(t,k),kg:c*(i.kg||0)}})}
 const EXH=['ITEM#','SUFFIX','SIZE (inch)','SIZE (CM)','DESCRIPTION','STD PACK','PACK WT.KG','CTN. CBM','COST EACH','ORDER Qty pcs','ORDER QTY CTN','TOTAL US$','TOTAL CBM','TOTAL KG'];
 const exRow=o=>[o.k,o.i.suf||'',o.i.sizeIn||'',o.i.size||'',o.name,o.i.ctn||'',o.i.kg||'',o.i.cbm||'',o.p.toFixed(2),o.q,o.c,(o.q*o.p).toFixed(2),o.cbm.toFixed(3),o.kg.toFixed(1)];
 const exTot=T=>['TOTAL','','','','','','','','',T.pcs,T.ctn,T.val.toFixed(2),T.cbm.toFixed(3),T.kg.toFixed(1)];
@@ -390,10 +394,10 @@ $('#csvO').addEventListener('click',async()=>{const t=season(ui.t);if(!t||!dl)re
 
 /* ---------- seasons ---------- */
 function renderSeasons(){const L=sorted();
-  $('#sT').innerHTML=L.map(s=>{const T=totals(s),own=ownPL(s),src=plSrc(s);return`<tr><td><b>${h(s.name)}</b>${s.note?`<small>${h(s.note)}</small>`:''}</td><td><span class="st ${h(s.status)}">${h(STAT[s.status]||s.status)}</span></td>
+  $('#sT').innerHTML=L.map(s=>{const T=totals(s),own=ownPL(s),src=plSrc(s);return`<tr><td><b>${h(s.name)}</b>${Object.keys(s.oas||{}).length?`<small>${h(Object.entries(s.oas).map(([k,o])=>oaLabel(o,k)).join(', '))}</small>`:''}</td><td><span class="st ${h(s.status)}">${h(STAT[s.status]||s.status)}</span></td>
     <td>${own?`${h(own.title||'Price list')}<small>${h([own.eff,fn(Object.keys(own.items).length)+' products'].filter(Boolean).join(' · '))}</small>`:`<span class="warn">None</span><small>${src?'Using '+h(src.name)+'’s prices · ':''}<a href="#import" data-imp="${h(s.id)}">Import</a></small>`}</td>
     <td class="n">${T.n}</td><td class="n">${fn(T.pcs)}</td><td class="n">${fn(+T.cbm.toFixed(1))}</td><td class="n"><b>${money(T.val)}</b></td>
-    <td><div class="acts"><button type="button" data-a="open" data-id="${h(s.id)}">Open</button><button type="button" data-a="pl" data-id="${h(s.id)}">Price list</button><button type="button" class="w" data-a="ren" data-id="${h(s.id)}">Rename</button><button type="button" class="w" data-a="del" data-id="${h(s.id)}">Delete</button></div></td></tr>`}).join('')
+    <td><div class="acts"><button type="button" data-a="open" data-id="${h(s.id)}">Open</button><button type="button" data-a="pl" data-id="${h(s.id)}">Price list</button><button type="button" data-a="ord" data-id="${h(s.id)}">Orders</button><button type="button" class="w" data-a="ren" data-id="${h(s.id)}">Rename</button><button type="button" class="w" data-a="del" data-id="${h(s.id)}" aria-label="Delete ${h(s.name)}">Delete</button></div></td></tr>`}).join('')
     ||`<tr><td colspan="8" class="empty">No seasons yet. Import a season’s price list or orders, or start a new season.</td></tr>`;
   pickSeasons();if(!season(ui.ca))ui.ca=ui.r;if(!season(ui.cb))ui.cb=ui.t;opts($('#cA'),L,ui.ca,'—');opts($('#cB'),L,ui.cb,'—');
   const A=season(ui.ca),B=season(ui.cb);$('#kA').textContent=A?.name||'—';$('#kB').textContent=B?.name||'—';$('#dA').textContent=A?.name||'A';$('#dB').textContent=B?.name||'B';
@@ -410,14 +414,15 @@ $('#cA').addEventListener('change',e=>{ui.ca=e.target.value;renderSeasons()});$(
 $('#sT').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const s=season(b.dataset.id);if(!s)return;
   if(b.dataset.a==='open')go('order',()=>{ui.t=s.id;if(ui.r===s.id)ui.r=null});
   if(b.dataset.a==='pl')go('prices',()=>{ui.pl=s.id});
-  if(b.dataset.a==='ren'){const v=await askText('Rename season','Name',s.name);if(v&&v!==s.name){s.name=v;patch('seasons/'+s.id,{name:v});renderSeasons()}}
+  if(b.dataset.a==='ord')ordersDlg(s);
+  if(b.dataset.a==='ren'){const v=await askText('Rename season','Name',s.name);if(v&&v!==s.name){if(sorted().some(x=>x!==s&&x.name.toLowerCase()===v.toLowerCase()))return toast(`There is already a season called ${v}.`);s.name=v;patch('seasons/'+s.id,{name:v});renderSeasons()}}
   if(b.dataset.a==='del'&&await ask(`Delete ${s.name}?`,`Its ${totals(s).n} order lines${ownPL(s)?' and its price list':''} are removed for good.`,'Delete')){S.seasons=S.seasons.filter(x=>x!==s);await remove('seasons/'+s.id);if(S.pls[s.id]){delete S.pls[s.id];await remove('pricelists/'+s.id)}render()}});
 
 async function newSeason(){const L=sorted(),y=new Date().getFullYear()+1,withPL=L.filter(ownPL);
   const f=await form('New season',`<label>Name<input name="name" required value="Season ${y}"></label>
     <label>Price list<select name="pl"><option value="">None yet — I’ll import this season’s price list</option>${withPL.map(s=>`<option value="${h(s.id)}">Copy ${h(s.name)}’s price list (${h(ownPL(s).title||'')})</option>`).join('')}</select></label>
     <label>Order quantities<select name="from"><option value="">Empty order</option>${L.map(s=>`<option value="sug:${h(s.id)}">Suggested from ${h(s.name)} (minus my stock)</option><option value="copy:${h(s.id)}">Same quantities as ${h(s.name)}</option>`).join('')}</select></label>`,'Create');
-  if(!f)return;const name=f.name.trim()||`Season ${y}`,[how,src]=(f.from||'').split(':'),base=season(src),id='s-'+Date.now().toString(36),doc={name,status:'draft',lines:{},created:Date.now(),updated:Date.now()};
+  if(!f)return;if(L.some(x=>x.name.toLowerCase()===f.name.trim().toLowerCase()))return toast(`There is already a season called ${f.name.trim()}.`);const name=f.name.trim()||`Season ${y}`,[how,src]=(f.from||'').split(':'),base=season(src),id='s-'+Date.now().toString(36),doc={name,status:'draft',lines:{},created:Date.now(),updated:Date.now()};
   S.seasons.push({id,...doc});const s=season(id);
   if(f.pl&&ownPL(season(f.pl))){const p=clone(ownPL(season(f.pl)));p.copiedFrom=season(f.pl).name;S.pls[id]=p;replace('pricelists/'+id,p)}
   if(base)for(const k of Object.keys(base.lines||{})){const v=how==='copy'?base.lines[k]:sugOf(k,base,s);if(v>0)doc.lines[k]=v}
@@ -444,7 +449,7 @@ function renderPrices(){const L=sorted();$('#cur').value=S.set.currency||'USD';
     <td class="n">${money(i.price)}</td><td class="n">${pp!=null?`${money(pp)}<small class="${d>0?'up':d<0?'down':''}">${d?(d>0?'+':'')+d+'%':'same'}</small>`:prev?'<small>new</small>':'—'}</td><td class="n">${fn(i.ctn||0)}</td><td class="n">${fn3(i.cbm||0)}</td><td class="n">${i.kg?fn(i.kg):'—'}</td><td><div class="acts"><button type="button" class="w" data-k="${h(i.sku)}">Edit</button></div></td></tr>`}).join('')
     ||`<tr><td colspan="9" class="empty">${all.length?'Nothing matches.':s?`<a href="#import" data-imp="${h(s.id)}">Import ${h(s.name)}’s price list</a>${L.some(x=>x!==s&&ownPL(x))?' or copy another season’s.':''}`:'No seasons yet.'}</td></tr>`}
 $('#plSel').addEventListener('change',e=>{ui.pl=e.target.value;renderPrices()});
-$('#plImp').addEventListener('click',()=>go('import',()=>{ui.is=ui.pl;ui.isPicked=true;document.querySelector('input[name=im][value=price]').checked=true}));
+$('#plImp').addEventListener('click',()=>go('import',()=>{ui.is=ui.pl;ui.isPicked=true;document.querySelector('input[name=im][value=price]').checked=true;$('#irep').checked=true}));
 $('#plCopy').addEventListener('click',async()=>{const s=season(ui.pl);if(!s)return;const L=sorted().filter(x=>x!==s&&ownPL(x));
   const f=await form(`Copy a price list to ${s.name}`,`<label>Copy from<select name="src">${L.map(x=>`<option value="${h(x.id)}">${h(x.name)} — ${h(plLabel(ownPL(x)))}</option>`).join('')}</select></label>${ownPL(s)?'<p class="muted" style="margin:0">This replaces the list '+h(s.name)+' has now.</p>':''}`,'Copy');
   const src=f&&season(f.src);if(!src)return;const p=clone(ownPL(src));p.copiedFrom=src.name;S.pls[s.id]=p;await replace('pricelists/'+s.id,p);render();toast(`${src.name}’s price list copied to ${s.name}.`)});
@@ -524,38 +529,75 @@ function toItem(o,e={}){const it={sku:o.sku,name:(o.name||'').replace(/\s+/g,' '
     ctn:o.ctn?Math.round(num(o.ctn)):e.ctn||0,cbm:o.cbm?num(o.cbm):e.cbm||0};
   const opt={suf:o.suf,size:o.size,sizeIn:o.sizeIn,pk:o.pk,kg:o.kg?num(o.kg):o.lb?+(num(o.lb)*0.4536).toFixed(2):0,page:o.page,pos:o.pos,fcfs:/^(y|yes|1|true|x)$/i.test(o.fcfs||'')?1:0};
   for(const k in opt){const v=opt[k];if(v!==''&&v!=null&&v!==0)it[k]=v;else if(e[k]!=null&&e[k]!==''&&!['fcfs','pos','pk'].includes(k))it[k]=e[k]}return it}
-let parsed=null,book=null;
-function renderImport(){const m=im();$('#ihelp').textContent=HELP[m];$('#iseason').hidden=m==='stock';$('#irep').closest('.tools').hidden=false;
-  $('#irepL').textContent=m==='price'?'Replace this season’s price list (otherwise merge into it)':m==='order'?'Replace this season’s whole order (otherwise add these lines to it)':'Replace all stock (otherwise update only these items)';
+let parsed=null,files=[],book=null;
+const eText=e=>e.sheets[e.cur||0].text;
+const bestSheet=(e,m)=>{let bi=0,bn=-1;e.sheets.forEach((s,i)=>{const n=records(parse(s.text),m,null).recs.length;if(n>bn){bn=n;bi=i}});return bi};
+const yearFor=(meta,file)=>meta.year||yearOf(meta.title)||yearOf(file);
+const okey=(meta,file)=>(meta.oa||file||'').replace(/[^A-Za-z0-9]+/g,'_').slice(0,80);
+const oaFind=(s,meta,key)=>Object.keys(s?.oas||{}).find(k=>k===key||(meta.oa&&(k===meta.oa||s.oas[k].oa===meta.oa)))||'';
+const oaLabel=(o,k)=>o.label||(o.oa?'O/A '+o.oa:/^\d-?[A-Z]{2}\d+$/i.test(k)?'O/A '+k:o.file||k);
+const lineCount=s=>Object.values(s?.lines||{}).filter(q=>q>0).length;
+const newStatus=y=>+y>new Date().getFullYear()?'draft':'received';
+/* which season a chosen file goes to: the year in its ship date, title or file name, unless picked by hand */
+function eSid(e,m){const ok=e.sid&&(season(e.sid)||e.sid.startsWith('__new:'));if(e.sidPicked&&ok)return e.sid;
+  const y=yearFor(records(parse(eText(e)),m,null).meta,e.file),s=y&&sorted().find(x=>yearOf(x.name)===y);
+  return e.sid=s?s.id:y?'__new:Season '+y:ok?e.sid:(ui.isPicked&&season(ui.is)?ui.is:sorted()[0]?.id||'__new:Season '+new Date().getFullYear())}
+function entries(m){
+  if(files.length)return files.map(e=>{const sid=m==='stock'?'':ui.isPicked&&files.length===1&&!e.sidPicked&&season(ui.is)?(e.sid=ui.is):eSid(e,m),tgt=season(sid);return{e,...records(parse(eText(e)),m,tgt),sid,tgt,src:e.file}});
+  const raw=$('#itxt').value;if(!raw.trim())return[];if(m!=='stock')guessSeason(records(parse(raw),m,null).meta);
+  const v=$('#iS').value,sid=m==='stock'?'':v==='__new'?'__new:'+$('#iName').value.trim():v,tgt=season(sid);return[{e:null,...records(parse(raw),m,tgt),sid,tgt,src:'',st:$('#iSt').value}]}
+function renderImport(){const m=im();$('#ihelp').textContent=HELP[m];
+  $('#irepL').textContent=m==='price'?'Replace the season’s price list (otherwise merge into it)':m==='order'?'Replace the season’s whole order (otherwise add these lines to it)':'Replace all stock (otherwise update only these items)';
   const L=sorted(),sel=$('#iS');opts(sel,L,null,null,s=>s.name+(m==='price'?(ownPL(s)?' (has a price list)':' (no price list)'):''));sel.insertAdjacentHTML('afterbegin','<option value="__new">New season…</option>');
   sel.value=ui.is&&(ui.is==='__new'||season(ui.is))?ui.is:(L[0]?.id||'__new');
-  $('#iName').hidden=$('#iSt').hidden=m==='stock'||sel.value!=='__new';if(ui.iName!=null)$('#iName').value=ui.iName;if(ui.iSt)$('#iSt').value=ui.iSt;preview()}
-function guessSeason(meta){if(ui.isPicked)return;const y=meta.year||yearOf(meta.title)||yearOf(book?.file);if(!y)return;const s=sorted().find(x=>yearOf(x.name)===y);
-  if(s)ui.is=s.id;else{ui.is='__new';ui.iName=`Season ${y}`;ui.iSt=+y>new Date().getFullYear()?'draft':'received'}
+  $('#iName').hidden=$('#iSt').hidden=sel.value!=='__new';if(ui.iName!=null)$('#iName').value=ui.iName;if(ui.iSt)$('#iSt').value=ui.iSt;preview()}
+function guessSeason(meta){if(ui.isPicked)return;const y=yearFor(meta,'');if(!y)return;const s=sorted().find(x=>yearOf(x.name)===y);
+  if(s)ui.is=s.id;else{ui.is='__new';ui.iName=`Season ${y}`;ui.iSt=newStatus(y)}
   const sel=$('#iS');sel.value=ui.is;$('#iName').hidden=$('#iSt').hidden=ui.is!=='__new';if(ui.is==='__new'){$('#iName').value=ui.iName;$('#iSt').value=ui.iSt}}
-function preview(){const m=im(),raw=$('#itxt').value,rows=raw.trim()?parse(raw):[];if(!rows.length){parsed=null;$('#iprev').hidden=true;$('#ido').disabled=true;$('#isum').textContent='';return}
-  const{recs,header,meta}=records(rows,m,season(ui.is));parsed={m,recs,meta};if(m!=='stock')guessSeason(meta);
-  const tgt=$('#iS').value==='__new'?null:season($('#iS').value);
-  const fs=['sku','suf','name','size','cat','price','ctn','cbm','kg','fcfs','qty','qtyC'].filter(f=>recs.some(o=>o[f]!=null&&o[f]!==''&&(f!=='fcfs'||o.fcfs)));
-  $('#iprev').hidden=false;$('#ipH').innerHTML='<tr>'+fs.map(f=>`<th${['price','ctn','cbm','kg','qty','qtyC'].includes(f)?' class="n"':''}>${h(LBL[f])}</th>`).join('')+'</tr>';
-  $('#ipB').innerHTML=recs.slice(0,8).map(o=>'<tr>'+fs.map(f=>`<td${['price','ctn','cbm','kg','qty','qtyC'].includes(f)?' class="n"':''}>${h(f==='size'&&o.sizeIn?o.size+' ('+o.sizeIn+')':o[f])}</td>`).join('')+'</tr>').join('');
-  const parts=[`${fn(recs.length)} ${m==='price'?'product':'row'}${recs.length===1?'':'s'} ready${recs.length>8?' (first 8 shown)':''}`];
-  if(m==='price'){const nc=new Set(recs.map(o=>o.cat||'')).size,fc=recs.filter(o=>/^(y|yes|1|true|x)$/i.test(o.fcfs||'')).length;if(nc>1)parts.push(`${nc} categories`);if(fc)parts.push(`${fc} first come, first served`);if(meta.title)parts.push(meta.title);if(meta.eff)parts.push(meta.eff);
-    if(tgt&&ownPL(tgt))parts.push(`${tgt.name} already has a price list (${plLabel(ownPL(tgt))}): it will be ${$('#irep').checked?'replaced':'merged'}`)}
-  if(m==='order'){if(meta.oa)parts.unshift(`Intex order acknowledgement O/A ${meta.oa}${meta.po?` (P/O ${meta.po})`:''}`);parts.push(`${fn(recs.reduce((a,o)=>a+o.q,0))} pcs`);
-    const val=recs.reduce((a,o)=>a+o.q*(num(o.price)||0),0);if(val)parts.push(money(val));
-    if(tgt&&meta.oa&&ui.repFor!==tgt.id+'|'+meta.oa){ui.repFor=tgt.id+'|'+meta.oa;$('#irep').checked=Object.values(tgt.lines||{}).some(q=>q>0)&&!Object.keys(tgt.oas||{}).length}
-    if(tgt&&meta.oa&&tgt.oas?.[meta.oa]&&!$('#irep').checked)parts.push(`O/A ${meta.oa} is already in ${tgt.name}: its lines will be updated, not added twice`);
-    else if(tgt){const n=Object.values(tgt.lines||{}).filter(q=>q>0).length,oas=Object.keys(tgt.oas||{});
-      if(n&&$('#irep').checked)parts.push(`${tgt.name}’s ${fn(n)} existing order line${n>1?'s':''} will be replaced by this order`);
-      else if(n)parts.push(meta.oa?`will be added to ${tgt.name}’s order${oas.length?` (already has O/A ${oas.join(', ')})`:''}`:`${tgt.name} already has ${fn(n)} order line${n>1?'s':''}: items in this file overwrite theirs`)}const its=tgt?itemsOf(tgt):{},unk=recs.filter(o=>!its[o.sku]).length;if(unk&&tgt)parts.push(`${unk} item${unk>1?'s':''} not in ${tgt.name}’s price list (kept anyway)`)}
-  if(m==='stock'){const unk=recs.filter(o=>!anyItem(o.sku)).length;if(unk)parts.push(`${unk} item${unk>1?'s':''} not in any price list (kept anyway)`)}
-  parts.push(header?'columns matched by header':'no header found: columns read in order');
-  $('#isum').textContent=parts.join(' · ');$('#ido').disabled=!recs.length||!canWrite}
-$('#imode').addEventListener('change',()=>{$('#irep').checked=im()==='price';if(book&&!book.picked)pickSheet();renderImport()});
+const NUMF=['price','ctn','cbm','kg','qty','qtyC'];
+function preview(){const m=im(),X=entries(m),one=X.length===1?X[0]:null,good=X.filter(x=>x.recs.length),L=sorted(),rep=$('#irep');parsed={m,X:good};
+  $('#iq').hidden=!files.length;if(!files.length)$('#iqB').innerHTML='';$('#itxt').hidden=files.length>1;$('#iseason').hidden=m==='stock'||files.length>0;
+  const sh=files.length===1&&files[0].sheets.length>1;$('#isheet').hidden=!sh;if(sh){$('#isheet').innerHTML=files[0].sheets.map((s,i)=>`<option value="${i}">Sheet: ${h(s.n)}</option>`).join('');$('#isheet').value=String(files[0].cur||0)}
+  if(files.length){const news=[...new Set(X.map(x=>x.sid).filter(v=>v.startsWith('__new:')))];
+    $('#iqB').innerHTML=X.map((x,i)=>{const pcs=m==='order'?x.recs.reduce((a,o)=>a+o.q,0):0,val=m==='order'?x.recs.reduce((a,o)=>a+o.q*(num(o.price)||0),0):0,mt=x.meta;
+      const what=!x.recs.length?'<span class="warn">Nothing readable for this import type</span>':h(m==='order'?(mt.oa?`O/A ${mt.oa}${mt.po?` · P/O ${mt.po}`:''}${mt.odate?` · ${mt.odate}`:''}`:'Order file'):m==='price'?[mt.title||'Price list',mt.eff].filter(Boolean).join(' · '):'Stock count');
+      return`<tr data-i="${i}"><td><b>${h(x.src)}</b></td><td>${what}</td><td>${m==='stock'?'—':`<select class="qs" aria-label="Season for ${h(x.src)}">${L.map(s=>`<option value="${h(s.id)}"${s.id===x.sid?' selected':''}>${h(s.name)}</option>`).join('')}${news.map(v=>`<option value="${h(v)}"${v===x.sid?' selected':''}>New: ${h(v.slice(6))}</option>`).join('')}<option value="__ask">New season…</option></select>`}</td>
+      <td class="n">${fn(x.recs.length)}</td><td class="n">${m==='order'?fn(pcs):'—'}</td><td class="n">${val?money(val):'—'}</td><td><div class="acts"><button type="button" class="w qx" aria-label="Remove ${h(x.src)} from the list">Remove</button></div></td></tr>`}).join('')}
+  if(one&&one.recs.length){const recs=one.recs,fs=['sku','suf','name','size','cat','price','ctn','cbm','kg','fcfs','qty','qtyC'].filter(f=>recs.some(o=>o[f]!=null&&o[f]!==''&&(f!=='fcfs'||o.fcfs)));
+    $('#iprev').hidden=false;$('#ipH').innerHTML='<tr>'+fs.map(f=>`<th${NUMF.includes(f)?' class="n"':''}>${h(LBL[f])}</th>`).join('')+'</tr>';
+    $('#ipB').innerHTML=recs.slice(0,8).map(o=>'<tr>'+fs.map(f=>`<td${NUMF.includes(f)?' class="n"':''}>${h(f==='size'&&o.sizeIn?o.size+' ('+o.sizeIn+')':o[f])}</td>`).join('')+'</tr>').join('')}else $('#iprev').hidden=true;
+  $('#ido').textContent=good.length>1?`Import ${good.length} files`:'Import';
+  if(!X.length){$('#ido').disabled=true;$('#isum').textContent='';return}
+  const nrec=good.reduce((a,x)=>a+x.recs.length,0),parts=[];if(X.length>1)parts.push(`${X.length} files`);
+  if(one&&m==='order'&&one.meta.oa)parts.push(`Intex order acknowledgement O/A ${one.meta.oa}${one.meta.po?` (P/O ${one.meta.po})`:''}`);
+  parts.push(`${fn(nrec)} ${m==='price'?'product':'row'}${nrec===1?'':'s'} ready${one&&nrec>8?' (first 8 shown)':''}`);
+  if(X.length>good.length)parts.push(`${X.length-good.length} file${X.length-good.length>1?'s':''} with nothing readable will be skipped`);
+  if(m==='price'&&one){const recs=one.recs,nc=new Set(recs.map(o=>o.cat||'')).size,fc=recs.filter(o=>/^(y|yes|1|true|x)$/i.test(o.fcfs||'')).length;if(nc>1)parts.push(`${nc} categories`);if(fc)parts.push(`${fc} first come, first served`);if(one.meta.title)parts.push(one.meta.title);if(one.meta.eff)parts.push(one.meta.eff)}
+  if(m==='order'){parts.push(`${fn(good.reduce((a,x)=>a+x.recs.reduce((b,o)=>b+o.q,0),0))} pcs`);const val=good.reduce((a,x)=>a+x.recs.reduce((b,o)=>b+o.q*(num(o.price)||0),0),0);if(val)parts.push(money(val))}
+  const G=new Map();if(m!=='stock')for(const x of good){if(!G.has(x.sid))G.set(x.sid,[]);G.get(x.sid).push(x)}
+  if(m==='order'){const sig=[m,...good.map(x=>x.sid+'|'+okey(x.meta,x.src))].join('~');
+    if(ui.repFor!==sig){ui.repFor=sig;if(good.some(x=>okey(x.meta,x.src))){const W=[...G].map(([,xs])=>xs[0].tgt).filter(t=>lineCount(t)>0);rep.checked=W.length>0&&W.every(t=>!Object.keys(t.oas||{}).length)}}}
+  for(const[sid,xs]of G){const t=xs[0].tgt,name=t?t.name:sid.slice(6)||'the new season';if(!t){parts.push(`${name} will be created`);continue}
+    if(m==='price'){const y=yearFor(xs[0].meta,''),ty=yearOf(t.name);if(y&&ty&&y!==ty)parts.push(`check the season: this list says ${y} but it is going into ${t.name}`);
+      if(ownPL(t))parts.push(`${t.name} already has a price list (${plLabel(ownPL(t))}): it will be ${rep.checked?'replaced':'merged'}`);if(xs.length>1)parts.push(`${xs.length} files are combined into ${t.name}’s price list`)}
+    if(m==='order'){const n=lineCount(t),have=Object.entries(t.oas||{}).map(([k,o])=>oaLabel(o,k));
+      if(n&&rep.checked)parts.push(`${t.name}’s ${fn(n)} existing order line${n>1?'s':''} will be replaced`);
+      else{const dup=xs.filter(x=>oaFind(t,x.meta,okey(x.meta,x.src))).map(x=>x.meta.oa?'O/A '+x.meta.oa:x.src);
+        if(dup.length)parts.push(`${dup.join(', ')} ${dup.length>1?'are':'is'} already in ${t.name}: ${dup.length>1?'their':'its'} lines will be updated, not added twice`);
+        if(n&&dup.length<xs.length)parts.push(xs.some(x=>okey(x.meta,x.src))?`added to ${t.name}’s order${have.length?` (it already has ${have.join(', ')})`:` (it already has ${fn(n)} lines)`}`:`${t.name} already has ${fn(n)} order line${n>1?'s':''}: items pasted here overwrite theirs`)}
+      const its=itemsOf(t),unk=new Set(xs.flatMap(x=>x.recs).filter(o=>!its[o.sku]).map(o=>o.sku)).size;if(unk)parts.push(`${unk} item${unk>1?'s':''} not in ${t.name}’s price list (kept anyway)`)}}
+  if(m==='stock'){const unk=new Set(good.flatMap(x=>x.recs).filter(o=>!anyItem(o.sku)).map(o=>o.sku)).size;if(unk)parts.push(`${unk} item${unk>1?'s':''} not in any price list (kept anyway)`)}
+  if(one&&one.recs.length)parts.push(one.header?'columns matched by header':'no header found: columns read in order');
+  $('#isum').textContent=parts.join(' · ');$('#ido').disabled=!good.length||!canWrite}
+$('#imode').addEventListener('change',()=>{$('#irep').checked=im()==='price';ui.repFor=null;for(const e of files)if(!e.picked)e.cur=bestSheet(e,im());syncFiles();renderImport()});
 $('#iS').addEventListener('change',e=>{ui.is=e.target.value;ui.isPicked=true;renderImport()});
-$('#iName').addEventListener('input',e=>{ui.iName=e.target.value});$('#iSt').addEventListener('change',e=>{ui.iSt=e.target.value});$('#irep').addEventListener('change',preview);
-let pt;$('#itxt').addEventListener('input',()=>{clearTimeout(pt);pt=setTimeout(preview,250)});
+$('#iName').addEventListener('input',e=>{ui.iName=e.target.value;preview()});$('#iSt').addEventListener('change',e=>{ui.iSt=e.target.value});$('#irep').addEventListener('change',preview);
+let pt;$('#itxt').addEventListener('input',()=>{if(book)book.sheets[book.cur||0].text=$('#itxt').value;clearTimeout(pt);pt=setTimeout(preview,250)});
+$('#iqB').addEventListener('change',async e=>{const sel=e.target.closest('.qs');if(!sel)return;const en=files[+sel.closest('tr').dataset.i];if(!en)return;let v=sel.value;
+  if(v==='__ask'){const y=yearFor(records(parse(eText(en)),im(),null).meta,en.file)||new Date().getFullYear();const nm=await askText('New season','Name',`Season ${y}`);if(!nm){preview();return}
+    const ex=sorted().find(s=>s.name.toLowerCase()===nm.toLowerCase());v=ex?ex.id:'__new:'+nm}
+  en.sid=v;en.sidPicked=true;ui.repFor=null;preview()});
+$('#iqB').addEventListener('click',e=>{const b=e.target.closest('.qx');if(!b)return;files.splice(+b.closest('tr').dataset.i,1);ui.repFor=null;syncFiles();preview()});
 const loaded={};const loadScript=src=>loaded[src]||(loaded[src]=new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>{delete loaded[src];no(new Error('load'))};document.head.appendChild(s)}));
 const loadXL=()=>loadScript('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js').then(()=>window.XLSX);
 const PDFJS='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',PDFW='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
@@ -616,40 +658,68 @@ function sheetText(X,ws){if(!ws||!ws['!ref'])return'';const R=X.utils.decode_ran
   if(hr>=0){const fl=txt.map((r,i)=>{if(i<=hr)return'';const c=ws[X.utils.encode_cell({r:R.s.r+i,c:R.s.c+sc})],s=c&&c.s;return s&&s.patternType==='solid'&&isYellow(s.fgColor&&s.fgColor.rgb)?'yes':''});
     if(fl.some(Boolean)){const w=Math.max(...txt.map(r=>r.length));txt.forEach((r,i)=>{while(r.length<w)r.push('');r.push(i===hr?'FCFS':fl[i])})}}
   return txt.filter(r=>r.some(Boolean)).map(r=>r.join('\t')).join('\n')}
-function pickSheet(){if(!book)return;const m=im();let bi=0,bn=-1;book.sheets.forEach((s,i)=>{const n=records(parse(s.text),m,null).recs.length;if(n>bn){bn=n;bi=i}});showSheet(bi)}
-function showSheet(i){book.cur=i;$('#isheet').value=String(i);$('#itxt').value=book.sheets[i].text;preview()}
-$('#isheet').addEventListener('change',e=>{if(!book)return;book.picked=true;showSheet(+e.target.value)});
-$('#ifile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;$('#isum').textContent='Reading '+f.name+'…';book=null;$('#isheet').hidden=true;if(!ui.isFromNav)ui.isPicked=false;
-  try{if(/\.pdf$/i.test(f.name)){$('#isum').textContent='Loading the PDF reader…';const P=await loadPDF();
-      const text=await pdfText(P,new Uint8Array(await f.arrayBuffer()),(i,n)=>{$('#isum').textContent=`Reading ${f.name}: page ${i} of ${n}…`});
-      if(!text.trim())throw new Error('empty');
-      if(/order acknowledg|order data sheet|\bO\/A\s*#/i.test(text)&&im()!=='order'){document.querySelector('input[name=im][value=order]').checked=true;$('#irep').checked=false;renderImport();toast('This is an Intex order acknowledgement, so it will be imported as an order.')}
-      book={file:f.name,picked:true,pdf:true,sheets:[{n:'PDF',text}]};showSheet(0)}
-    else if(/\.xls[xm]?$/i.test(f.name)){$('#isum').textContent='Loading the Excel reader…';const X=await loadXL();$('#isum').textContent='Reading '+f.name+'…';
-      const wb=X.read(await f.arrayBuffer(),{type:'array',cellStyles:true});book={file:f.name,picked:false,sheets:wb.SheetNames.map(n=>({n,text:sheetText(X,wb.Sheets[n])}))};
-      $('#isheet').innerHTML=book.sheets.map((s,i)=>`<option value="${i}">Sheet: ${h(s.n)}</option>`).join('');$('#isheet').hidden=book.sheets.length<2;pickSheet()}
-    else{book={file:f.name,picked:true,sheets:[{n:f.name,text:await f.text()}]};showSheet(0)}}
-  catch(err){$('#isum').textContent=/\.pdf$/i.test(f.name)?'Could not read text from that PDF. If it is a scanned picture rather than real text, ask Intex for the Excel file.':'Could not read that file. Copy the rows from Excel and paste them here instead.'}});
-async function targetSeason(){let id=$('#iS').value;if(id!=='__new')return season(id);const name=$('#iName').value.trim();if(!name){toast('Give the new season a name first.');return null}
-  if(sorted().some(s=>s.name.toLowerCase()===name.toLowerCase())){toast(`There is already a season called ${name}. Pick it from the list instead.`);return null}
-  id='s-'+Date.now().toString(36);const doc={name,status:$('#iSt').value,lines:{},created:Date.now(),updated:Date.now()};S.seasons.push({id,...doc});await replace('seasons/'+id,doc);return season(id)}
-$('#ido').addEventListener('click',async()=>{if(!parsed)return;const{m,recs,meta}=parsed,rep=$('#irep').checked,src=book?.file||'';$('#ido').disabled=true;
-  if(m==='price'){const s=await targetSeason();if(!s){$('#ido').disabled=false;return}const old=rep?{}:clone(ownPL(s)?.items||{}),items=old;for(const o of recs)items[o.sku]=toItem(o,rep?{}:old[o.sku]);
-    const d={...(rep?{}:clone(S.pls[s.id]||{})),items,imported:Date.now(),currency:S.set.currency||'USD'};delete d.copiedFrom;d.title=meta.title||d.title||'';d.eff=meta.eff||d.eff||'';d.src=src||d.src||'';
-    const size=JSON.stringify(d).length;if(size>250000){$('#ido').disabled=false;return toast(`This price list is too large to save in one piece (${Math.round(size/1024)} KB). Split it into two files.`)}
-    S.pls[s.id]=d;await replace('pricelists/'+s.id,d);ui.pl=s.id;toast(`${s.name}: price list saved, ${fn(Object.keys(items).length)} products.`)}
-  if(m==='stock'){const qty=rep?{}:clone(S.stock.qty);for(const o of recs)qty[o.sku]=Math.max(0,Math.round(num(o.qty)));const d={...clone(S.stock),qty};S.stock=d;await replace('app/stock',d);toast(`Stock saved for ${recs.length} items.`)}
-  if(m==='order'){const s=await targetSeason();if(!s){$('#ido').disabled=false;return}const d={...clone(s)};delete d.id;if(rep){d.lines={};d.prices={};d.names={};d.oas={}}d.lines=d.lines||{};const seen={};
-    const prev=meta.oa&&d.oas?.[meta.oa];if(prev)for(const[k,q]of Object.entries(prev.lines||{}))d.lines[k]=Math.max(0,(d.lines[k]||0)-q);
-    for(const o of recs){d.lines[o.sku]=(seen[o.sku]||meta.oa?d.lines[o.sku]||0:0)+o.q;seen[o.sku]=1;if(o.price!==''&&o.price!=null){(d.prices=d.prices||{})[o.sku]=num(o.price)}if(o.name){(d.names=d.names||{})[o.sku]=o.name+(o.size?' '+o.size:'')}}
+function syncFiles(){const had=!!book;book=files.length===1?files[0]:null;if(book)$('#itxt').value=eText(book);else if(had||files.length)$('#itxt').value=''}
+$('#isheet').addEventListener('change',e=>{if(!book)return;book.picked=true;book.cur=+e.target.value;syncFiles();preview()});
+async function readFile(f){const prog=t=>{$('#isum').textContent=t};
+  if(/\.pdf$/i.test(f.name)){prog('Loading the PDF reader…');const P=await loadPDF();const text=await pdfText(P,new Uint8Array(await f.arrayBuffer()),(i,n)=>prog(`Reading ${f.name}: page ${i} of ${n}…`));
+    if(!text.trim())throw new Error('empty');return{file:f.name,picked:true,pdf:true,oa:/order acknowledg|order data sheet|\bO\/A\s*#/i.test(text),sheets:[{n:'PDF',text}]}}
+  if(/\.xls[xm]?$/i.test(f.name)){prog('Loading the Excel reader…');const X=await loadXL();prog('Reading '+f.name+'…');
+    const wb=X.read(await f.arrayBuffer(),{type:'array',cellStyles:true});return{file:f.name,picked:false,sheets:wb.SheetNames.map(n=>({n,text:sheetText(X,wb.Sheets[n])}))}}
+  prog('Reading '+f.name+'…');return{file:f.name,picked:true,sheets:[{n:f.name,text:await f.text()}]}}
+/* choosing files adds them to the list; a file with the same name replaces the earlier one */
+$('#ifile').addEventListener('change',async e=>{const fl=[...e.target.files];if(!fl.length)return;const bad=[];$('#ido').disabled=true;
+  for(const f of fl){try{const en=await readFile(f),i=files.findIndex(x=>x.file===en.file);if(i>=0)files[i]=en;else files.push(en)}catch{bad.push(f.name)}}
+  e.target.value='';
+  if(files.some(x=>x.oa)&&im()!=='order'){document.querySelector('input[name=im][value=order]').checked=true;$('#irep').checked=false;toast('Intex order acknowledgement found, so this will be imported as an order.')}
+  for(const en of files)if(!en.picked)en.cur=bestSheet(en,im());
+  ui.repFor=null;syncFiles();renderImport();
+  if(bad.length)$('#isum').textContent=`Could not read ${bad.join(', ')}. A PDF must contain real text, not a scanned picture; for other files, copy the rows from Excel and paste them here.`+(files.length?' · '+$('#isum').textContent:'')});
+async function ensureSeason(sid,st){if(!sid.startsWith('__new:'))return season(sid);const name=sid.slice(6).trim();if(!name){toast('Give the new season a name first.');return null}
+  const ex=sorted().find(s=>s.name.toLowerCase()===name.toLowerCase());if(ex)return ex;
+  const id='s-'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),doc={name,status:st||newStatus(yearOf(name)),lines:{},created:Date.now(),updated:Date.now()};S.seasons.push({id,...doc});EX['seasons/'+id]=true;await replace('seasons/'+id,doc);return season(id)}
+/* every imported order file is remembered under the season (oas), so it can be re-imported without doubling and removed on its own */
+function buildOrder(s,xs,rep){const d=clone(s);delete d.id;if(rep){d.lines={};d.prices={};d.names={};d.packs={};d.oas={}}d.lines=d.lines||{};
+  for(const{recs,meta,src}of xs){const key=okey(meta,src),old=key&&oaFind(d,meta,key),seen={};
+    if(old){for(const[k,q]of Object.entries(d.oas[old].lines||{}))d.lines[k]=Math.max(0,(d.lines[k]||0)-q);delete d.oas[old]}
+    for(const o of recs){d.lines[o.sku]=(seen[o.sku]||key?d.lines[o.sku]||0:0)+o.q;seen[o.sku]=1;if(o.price!==''&&o.price!=null)(d.prices=d.prices||{})[o.sku]=num(o.price);if(o.name)(d.names=d.names||{})[o.sku]=o.name+(o.size?' '+o.size:'')}
     for(const o of recs){const c=num(o.qtyC);if(!(c>0)||o.q%c)continue;const pk={ctn:o.q/c},v=o.cbm?num(o.cbm):o.cuft?num(o.cuft)*0.0283168:0;if(v)pk.cbm=+(v/c).toFixed(4);(d.packs=d.packs||{})[o.sku]=pk}
-    if(meta.oa){const ol={};for(const o of recs)ol[o.sku]=(ol[o.sku]||0)+o.q;(d.oas=d.oas||{})[meta.oa]={po:meta.po||'',date:meta.odate||'',file:src,lines:ol,imported:Date.now()}}
-    d.updated=Date.now();Object.assign(s,d);await replace('seasons/'+s.id,d);toast(`${recs.length} lines saved to ${d.name}${meta.oa?` from O/A ${meta.oa}`:''}.`)}
-  ui.is=null;ui.isPicked=false;ui.iName=null;ui.iSt=null;ui.repFor=null;$('#itxt').value='';$('#ifile').value='';book=null;$('#isheet').hidden=true;preview();render()});
+    if(key){const ol={};for(const o of recs)ol[o.sku]=(ol[o.sku]||0)+o.q;(d.oas=d.oas||{})[key]={label:meta.oa?'O/A '+meta.oa:src,oa:meta.oa||'',po:meta.po||'',date:meta.odate||'',file:src,lines:ol,imported:Date.now()}}}
+  for(const k in d.lines)if(!(d.lines[k]>0))delete d.lines[k];d.updated=Date.now();return d}
+function buildPL(s,xs,rep){const items=rep?{}:clone(ownPL(s)?.items||{}),d={...(rep?{}:clone(S.pls[s.id]||{})),items,imported:Date.now(),currency:S.set.currency||'USD'};delete d.copiedFrom;
+  let first=true;for(const{recs,meta,src}of xs){for(const o of recs)items[o.sku]=toItem(o,items[o.sku]||{});if(first||!d.title){d.title=meta.title||(first?'':d.title)||d.title||'';d.eff=meta.eff||d.eff||''}first=false}
+  d.src=xs.map(x=>x.src).filter(Boolean).join(', ')||d.src||'';return d}
+async function importAll(X,m,rep){
+  if(m==='stock'){const qty=rep?{}:clone(S.stock.qty);let n=0;for(const x of X)for(const o of x.recs){qty[o.sku]=Math.max(0,Math.round(num(o.qty)));n++}const d={...clone(S.stock),qty};S.stock=d;await replace('app/stock',d);return`Stock saved for ${fn(n)} items.`}
+  const G=new Map();for(const x of X){const s=await ensureSeason(x.sid,x.st);if(!s)return'';if(!G.has(s))G.set(s,[]);G.get(s).push(x)}
+  const docs=[];for(const[s,xs]of G){const d=m==='price'?buildPL(s,xs,rep):buildOrder(s,xs,rep),size=JSON.stringify(d).length;
+    if(size>250000){toast(`${s.name}: this ${m==='price'?'price list':'order'} is too large to save in one piece (${Math.round(size/1024)} KB). Split the file and try again.`);return''}docs.push([s,d])}
+  for(const[s,d]of docs){if(m==='price'){S.pls[s.id]=d;await replace('pricelists/'+s.id,d);ui.pl=s.id}else{for(const k of['lines','prices','names','packs','oas'])if(!d[k])delete s[k];Object.assign(s,d);await replace('seasons/'+s.id,d)}}
+  const nm=docs.map(([s])=>s.name).join(', '),n=X.reduce((a,x)=>a+x.recs.length,0);
+  return m==='price'?`${nm}: price list saved, ${fn(docs.length===1?Object.keys(docs[0][1].items).length:n)} products.`:`${fn(n)} order lines saved to ${nm}${X.length>1?` from ${X.length} files`:X[0].meta.oa?` from O/A ${X[0].meta.oa}`:''}.`}
+$('#ido').addEventListener('click',async()=>{if(!parsed||!parsed.X.length)return;const{m,X}=parsed,rep=$('#irep').checked;$('#ido').disabled=true;let msg='';
+  try{msg=await importAll(X,m,rep)}catch(e){toast('The import stopped before it finished. Nothing else was changed; please try again.')}
+  if(msg){ui.is=null;ui.isPicked=false;ui.iName=null;ui.iSt=null;ui.repFor=null;files=[];syncFiles();toast(msg)}render()});
+
+/* ---------- delete orders ---------- */
+function dropOrder(s,key){const d=clone(s);delete d.id;const o=d.oas?.[key];if(!o)return null;
+  for(const[k,q]of Object.entries(o.lines||{})){const v=Math.max(0,(d.lines?.[k]||0)-q);if(v>0)d.lines[k]=v;else for(const f of['lines','prices','names','packs'])if(d[f])delete d[f][k]}
+  delete d.oas[key];d.updated=Date.now();return d}
+async function saveSeason(s,d){for(const k of['lines','prices','names','packs','oas'])s[k]=d[k]||{};s.updated=d.updated;await replace('seasons/'+s.id,d);render()}
+function ordersDlg(s){if(!s)return;const T=totals(s),oas=Object.entries(s.oas||{}),tracked={};for(const[,o]of oas)for(const[k,q]of Object.entries(o.lines||{}))tracked[k]=(tracked[k]||0)+q;
+  const other=Object.entries(s.lines||{}).filter(([k,q])=>q>(tracked[k]||0)).length;
+  form(`Orders in ${s.name}`,`<p class="muted" style="margin:0">${T.n?`${fn(T.n)} lines · ${fn(T.pcs)} pcs · ${money(T.val)}`:'This season has no order lines.'}</p>
+    ${oas.map(([k,o])=>{const n=Object.keys(o.lines||{}).length,p=Object.values(o.lines||{}).reduce((a,b)=>a+b,0);return`<div class="orow"><div><b>${h(oaLabel(o,k))}</b><small>${h([o.po&&'P/O '+o.po,o.date,`${fn(n)} lines`,`${fn(p)} pcs`,o.file&&o.file!==oaLabel(o,k)?o.file:'',o.imported?'imported '+new Date(o.imported).toLocaleDateString():''].filter(Boolean).join(' · '))}</small></div><button type="button" data-oa="${h(k)}">Delete</button></div>`}).join('')}
+    ${other&&oas.length?`<div class="orow"><div><b>Other lines</b><small>${fn(other)} lines typed in or imported before files were tracked</small></div></div>`:''}
+    ${T.n||oas.length?`<div class="orow"><div><b>Whole order</b><small>Removes every order line of ${h(s.name)}. The season and its price list stay.</small></div><button type="button" data-all="1">Delete all</button></div>`:''}`,'Done');
+  $('#dform').onclick=async e=>{const b=e.target.closest('[data-oa],[data-all]');if(!b)return;$('#dform').onclick=null;$('#dlg').close();
+    if(b.dataset.all){if(await ask(`Delete the whole order of ${s.name}?`,`${fn(T.n)} lines (${fn(T.pcs)} pcs, ${money(T.val)}) are removed for good. The season and its price list stay.`,'Delete order')){const d=clone(s);delete d.id;for(const k of['lines','prices','names','packs','oas'])d[k]={};d.updated=Date.now();await saveSeason(s,d);toast(`${s.name}: order deleted.`)}else ordersDlg(s);return}
+    const k=b.dataset.oa,o=s.oas[k],lab=oaLabel(o,k);
+    if(await ask(`Delete ${lab} from ${s.name}?`,`Its ${fn(Object.keys(o.lines||{}).length)} lines are taken out of the season’s order. Other orders in the season stay.`,'Delete')){const d=dropOrder(s,k);if(d){await saveSeason(s,d);toast(`${lab} deleted from ${s.name}.`)}}
+    ordersDlg(season(s.id))}}
 
 /* ---------- dialogs ---------- */
 const DEL={};
-function form(title,body,okTxt,delTxt){return new Promise(res=>{const d=$('#dlg'),f=$('#dform');
+function form(title,body,okTxt,delTxt){return new Promise(res=>{const d=$('#dlg'),f=$('#dform');f.onclick=null;
   f.innerHTML=`<h2 style="font-size:20px">${h(title)}</h2>${body}<div class="dact">${delTxt?`<button type="button" class="l" value="del">${h(delTxt)}</button>`:''}<button type="button" value="x">Cancel</button><button class="pri" value="ok">${h(okTxt)}</button></div>`;
   const done=v=>{d.close();res(v)};f.onsubmit=e=>{e.preventDefault();done(Object.fromEntries(new FormData(f)))};
   f.querySelector('[value=x]').onclick=()=>done(null);const del=f.querySelector('[value=del]');if(del)del.onclick=()=>done(DEL);d.oncancel=()=>res(null);d.showModal();f.querySelector('input:not([readonly]),select,button.pri')?.focus()})}
