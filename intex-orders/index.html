@@ -415,7 +415,7 @@ function smart(t){const out={map:{},H:[]};if(!t)return out;const ty=sYear(t),H=s
 /* what Fill would add: suggestions for lines that are still empty, optionally topped up carton by carton to full containers */
 function smartPlan(t){const SG=smart(t),add={},B=BOX[ui.box]||BOX.hq,had=Object.values(t.lines||{}).filter(q=>q>0).length,repl=!!ui.sgRep&&had>0,keep=repl?{}:(t.lines||{});for(const[k,o]of Object.entries(SG.map))if(o.q>0&&!(keep[k]>0))add[k]=o.q;
   const tot=()=>totals({...t,lines:{...keep,...add}});let T=tot(),load=Math.max(T.cbm/B.cbm,T.kg/B.kg),topped=0,far=0;const gap=Math.ceil(load-1e-9)-load;
-  const fitC=ui.sgRule?.containers>0;if(!fitC&&ui.sgFull&&load>0&&gap>.35)far=Math.round((1-gap)*100);
+  const fitC=!!ui.sgRule;if(!fitC&&ui.sgFull&&load>0&&gap>.35)far=Math.round((1-gap)*100);
   if(!fitC&&ui.sgFull&&load>0&&gap<=.35&&Object.keys(add).length){const goal=Math.ceil(load-1e-9),ks=Object.keys(add).sort((a,b)=>SG.map[b].usual*priceOf(t,b)-SG.map[a].usual*priceOf(t,a));let cbm=T.cbm,kg=T.kg,moved=true,guard=0;
     while(moved&&guard++<400){moved=false;for(const k of ks){const c=ctnOf(t,k),dc=cbmOf(t,k),dk=(itemIn(t,k)||anyItem(k))?.kg||0;if(!(dc>0||dk>0))continue;
         if(Math.max((cbm+dc)/B.cbm,(kg+dk)/B.kg)>goal+1e-9)continue;add[k]+=c;cbm+=dc;kg+=dk;topped++;moved=true}}
@@ -427,7 +427,7 @@ function smartPlan(t){const SG=smart(t),add={},B=BOX[ui.box]||BOX.hq,had=Object.
       let guard=0;while(over()&&guard++<20000){const ks=Object.keys(add),big=ks.filter(k=>add[k]>ctnOf(t,k)).sort((a,b)=>add[b]/base[b]-add[a]/base[a]||pr(a)-pr(b))[0];
         if(big)add[big]-=ctnOf(t,big);else{const d=ks.sort((a,b)=>pr(a)-pr(b))[0];if(!d)break;delete add[d];SG.map[d].q=0;SG.map[d].tag='Left out to fit your limit';fit.dropped=(fit.dropped||0)+1}}
       fit.cut=true}
-    if(RU.containers>0&&Object.keys(add).length){const ks=Object.keys(add).sort((a,b)=>pr(b)-pr(a));ld();let cbm=T.cbm,kg=T.kg,val=T.val,moved=true,guard=0;
+    if(RU.containers>0&&RU.fill===true&&Object.keys(add).length){const ks=Object.keys(add).sort((a,b)=>pr(b)-pr(a));ld();let cbm=T.cbm,kg=T.kg,val=T.val,moved=true,guard=0;
       while(moved&&guard++<2000){moved=false;for(const k of ks){const c=ctnOf(t,k),dc=cbmOf(t,k),dk=(itemIn(t,k)||anyItem(k))?.kg||0,dv=c*priceOf(t,k);if(!(dc>0||dk>0))continue;
           if(add[k]+c>Math.max(base[k]*2,base[k]+c)||Math.max((cbm+dc)/B.cbm,(kg+dk)/B.kg)>RU.containers+1e-9||(RU.budget>0&&val+dv>RU.budget+.005))continue;add[k]+=c;cbm+=dc;kg+=dk;val+=dv;topped++;moved=true}}
       if(ld()<RU.containers-.03&&!fit.cut)fit.short=Math.round(load/RU.containers*100)}
@@ -438,10 +438,10 @@ function smartPlan(t){const SG=smart(t),add={},B=BOX[ui.box]||BOX.hq,had=Object.
 /* the typed instruction: Claude turns the words into settings, the engine above does the arithmetic */
 const ruleText=R=>{if(!R)return'';const st={out:'out of stock',low:`low in stock (under ${R.lowPct||30}% of the usual order)`,in:'still in stock'},g=(R.groups||[]).map(x=>[x.always?'ordered every season':'',st[x.stock]||'',x.cats?.length?'in '+x.cats.join(', '):'',x.skus?.length?'items '+x.skus.join(', '):''].filter(Boolean).join(' and ')).filter(Boolean),p=[];
   p.push(g.length?'Items that are '+g.join('; or '):'All items you usually order');if(R.excludeCats?.length)p.push('without '+R.excludeCats.join(', '));if(R.excludeSkus?.length)p.push('without '+R.excludeSkus.join(', '));
-  if(R.containers>0)p.push(`fitted to ${fn(R.containers)} container${R.containers>1?'s':''}`);if(R.budget>0)p.push(`at most ${money(R.budget)}`);if(R.scale&&R.scale!==1)p.push(`${R.scale>1?'+':'−'}${Math.abs(Math.round((R.scale-1)*100))}% on quantities`);if(R.ignoreStock)p.push('ignoring stock');return p.join(' · ')};
+  if(R.containers>0)p.push(R.fill!==true?`at most ${fn(R.containers)} container${R.containers>1?'s':''}, not topped up to fill ${R.containers>1?'them':'it'}`:`filled up to ${fn(R.containers)} container${R.containers>1?'s':''}`);if(R.budget>0)p.push(`at most ${money(R.budget)}`);if(R.scale&&R.scale!==1)p.push(`${R.scale>1?'+':'−'}${Math.abs(Math.round((R.scale-1)*100))}% on quantities`);if(R.ignoreStock)p.push('ignoring stock');return p.join(' · ')};
 function cleanRule(r,t){const cats=allCats(),cm=x=>cats.find(c=>c.toLowerCase()===String(x||'').trim().toLowerCase()),arr=a=>Array.isArray(a)?a:[],n=(v,lo,hi)=>{v=+v;return isFinite(v)&&v>=lo&&v<=hi?v:0},sk=a=>arr(a).map(x=>normSku(x)).filter(x=>/\d/.test(x)).slice(0,200);
   const R={groups:arr(r?.groups).slice(0,6).map(g=>({always:!!g?.always,stock:['out','low','in'].includes(g?.stock)?g.stock:'',cats:arr(g?.cats).map(cm).filter(Boolean),skus:sk(g?.skus)})).filter(g=>g.always||g.stock||g.cats.length||g.skus.length),
-    containers:n(r?.containers,.1,50),budget:n(r?.budget,1,1e9),scale:n(r?.scale,.2,5)||1,lowPct:Math.round(n(r?.lowPct,1,95))||30,ignoreStock:!!r?.ignoreStock,excludeCats:arr(r?.excludeCats).map(cm).filter(Boolean),excludeSkus:sk(r?.excludeSkus),unclear:String(r?.unclear||'').slice(0,300)};
+    containers:n(r?.containers,.1,50),fill:r?.fill===true||r?.fill==='true',budget:n(r?.budget,1,1e9),scale:n(r?.scale,.2,5)||1,lowPct:Math.round(n(r?.lowPct,1,95))||30,ignoreStock:!!r?.ignoreStock,excludeCats:arr(r?.excludeCats).map(cm).filter(Boolean),excludeSkus:sk(r?.excludeSkus),unclear:String(r?.unclear||'').slice(0,300)};
   return R}
 const rulePrompt=(msg,t)=>`You turn a shop owner's instruction about what to reorder into settings for an order-suggestion engine. The engine already knows each item's usual order, stock and carton size; you only choose the settings. Reply with one JSON object and nothing else.
 
@@ -451,18 +451,19 @@ Product categories (copy names exactly when you use them): ${JSON.stringify(allC
 Currency: ${S.set.currency||'USD'}
 
 JSON shape:
-{"groups":[{"always":false,"stock":"any","cats":[],"skus":[]}],"containers":null,"budget":null,"scale":null,"lowPct":null,"ignoreStock":false,"excludeCats":[],"excludeSkus":[],"unclear":""}
+{"groups":[{"always":false,"stock":"any","cats":[],"skus":[]}],"containers":null,"fill":true,"budget":null,"scale":null,"lowPct":null,"ignoreStock":false,"excludeCats":[],"excludeSkus":[],"unclear":""}
 
 Meaning:
 - An item is suggested when it matches ANY group; inside one group ALL its conditions must hold. An empty groups list means every item the owner usually orders.
 - always: true = only items ordered in every past season ("things I always get", "my regular items").
 - stock: "out" = none in stock now; "low" = some stock but less than lowPct percent of the usual order; "in" = has stock; "any" = no stock condition.
 - cats / skus: limit the group to these categories or item numbers.
-- containers: how many containers the whole order should fill (1 = one container). budget: most the whole order may cost. scale: 1.2 = 20% more than usual, 0.8 = 20% less. lowPct: only when the owner gives their own idea of "low" (default 30). ignoreStock: true only if the owner says not to subtract stock.
+- containers: the number of containers the order is limited to (1 = one container). fill: true = also add extra cartons until those containers are full (only when the owner asks to fill or complete the container); false = the containers are only a maximum and nothing extra is added. Set fill to false whenever the owner says not to fill, not to top up, not to complete, 'no need to fill', 'only what I need', 'up to', 'at most', 'max', or the Arabic equivalents (لا تعبي, بدون تعبئة الكونتينر, مش لازم تكمل), even if no container number is given. If the owner does not mention filling at all, use false. budget: most the whole order may cost. scale: 1.2 = 20% more than usual, 0.8 = 20% less. lowPct: only when the owner gives their own idea of "low" (default 30). ignoreStock: true only if the owner says not to subtract stock.
 - excludeCats / excludeSkus: things the owner says to leave out.
 - unclear: if part of the instruction cannot be expressed with these settings, say which part in one short sentence in the owner's language; otherwise "".
 
-Example: "only one container from things i get always and its not in stock now and anything is low in stock" -> {"groups":[{"always":true,"stock":"out","cats":[],"skus":[]},{"always":false,"stock":"low","cats":[],"skus":[]}],"containers":1,"budget":null,"scale":null,"lowPct":null,"ignoreStock":false,"excludeCats":[],"excludeSkus":[],"unclear":""}`;
+Example: "only one container from things i get always and its not in stock now and anything is low in stock" -> {"groups":[{"always":true,"stock":"out","cats":[],"skus":[]},{"always":false,"stock":"low","cats":[],"skus":[]}],"containers":1,"fill":false,"budget":null,"scale":null,"lowPct":null,"ignoreStock":false,"excludeCats":[],"excludeSkus":[],"unclear":""}
+Example: "fill one container with my regular items" -> the same shape with "groups":[{"always":true,"stock":"any","cats":[],"skus":[]}],"containers":1,"fill":true`;
 const SGERR={not_granted:'Claude was not allowed to read your message. Reload the page and allow it.',rate_limited:'Claude is busy or your usage limit is reached. Wait a little and press Apply again.',session_expired:'You are signed out. Sign in to Claude again, then press Apply.',refused:'Claude could not work with that message. Try wording it differently.'};
 let sgBusy=false;
 $('#sgAsk').addEventListener('submit',async e=>{e.preventDefault();const msg=$('#sgMsg').value.trim(),t=season(ui.t),er=$('#sgErr');if(sgBusy||!t)return;if(!msg){er.textContent='Type what you want first.';return}
@@ -476,7 +477,7 @@ $('#sgRule').addEventListener('click',e=>{if(!e.target.closest('button'))return;
 function sgBar(t){const bar=$('#sgBar');if(!t||t.status!=='draft'||!canWrite){bar.hidden=true;return null}bar.hidden=false;$('#sgStyle').value=STYLE[ui.sgStyle]?ui.sgStyle:'usual';$('#sgFull').checked=!!ui.sgFull;
   const P=smartPlan(t),names=P.SG.H.map(s=>s.name).join(', ');$('#fillSug').disabled=!P.n;
   const RU=ui.sgRule,rb=$('#sgRule');rb.hidden=!RU;if(RU)rb.innerHTML=`<span><b>Following your instruction:</b> ${h(ruleText(RU))}</span><button type="button" class="w">Clear</button>`;
-  if(document.activeElement!==$('#sgMsg')&&!$('#sgMsg').value&&ui.sgMsg)$('#sgMsg').value=ui.sgMsg;$('#sgFull').closest('.seg').hidden=!!(RU&&RU.containers>0);$('#sgRepW').hidden=!P.had;$('#sgRep').checked=!!ui.sgRep;$('#fillSug').textContent=P.repl?'Replace order with suggestion':'Fill suggested';
+  if(document.activeElement!==$('#sgMsg')&&!$('#sgMsg').value&&ui.sgMsg)$('#sgMsg').value=ui.sgMsg;$('#sgFull').closest('.seg').hidden=!!RU;$('#sgRepW').hidden=!P.had;$('#sgRep').checked=!!ui.sgRep;$('#fillSug').textContent=P.repl?'Replace order with suggestion':'Fill suggested';
   $('#sgTxt').innerHTML=!P.SG.H.length?'<b>Smart suggestion</b> needs at least one earlier season with an order. Import your past orders and it will study them.':
     !P.n?`<b>Smart suggestion:</b> nothing more to add. ${RU?(P.had&&!P.repl?'No empty line matches your instruction. Your order already has '+fn(P.had)+' lines: tick “Rebuild the whole order” to apply the instruction to all of it.':'No item matches your instruction.'):'Every suggested line already has a quantity, or your stock covers it.'}`:
     `<b>Smart suggestion${P.repl?` (replaces the ${fn(P.had)} lines now in the order)`:P.had?` for the lines that are still empty`:''}:</b> ${fn(P.n)} item${P.n>1?'s':''} · ${fn(P.pcs)} pcs · ${money(P.val)}, studied from ${h(names)} and your stock. With it the order is ${money(P.T.val)} · ${fn(+P.T.cbm.toFixed(1))} m³ · ${fn(+P.load.toFixed(2))} container${P.load>1?'s':''}${P.topped?` (${fn(P.topped)} cartons added to fill ${P.load>1.5?'them':'it'})`:''}.${P.fit.cut?` Quantities were cut${P.fit.dropped?` and ${fn(P.fit.dropped)} smaller item${P.fit.dropped>1?'s':''} left out`:''} to stay inside your limit.`:''}${P.fit.short?` <span class="warn">The matching items only fill ${P.fit.short}% of what you asked for, even at double their usual quantity. Widen the instruction or add lines yourself.</span>`:''}${P.far?` <span class="warn">Not topped up: the last container is only ${P.far}% full, too far to fill sensibly. ${Math.floor(P.load)?`Add lines yourself or trim the order to ${fn(Math.floor(P.load))} full container${Math.floor(P.load)>1?'s':''}.`:'Add more lines yourself.'}</span>`:''}`;return P.SG.map}
