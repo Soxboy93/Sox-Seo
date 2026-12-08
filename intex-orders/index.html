@@ -69,7 +69,7 @@ td small{display:block;color:var(--mute);font-size:13px}
 .sku{font-weight:600;white-space:nowrap}
 tr.has td{background:color-mix(in srgb,var(--aqua) 9%,transparent)}
 .qty{width:96px;text-align:right;font-variant-numeric:tabular-nums}
-.sug{min-height:34px;padding:4px 10px;font-weight:500;color:var(--band);border-color:transparent;background:var(--soft)}
+.note label{white-space:nowrap}td .sug+small{font-size:11px;white-space:normal;max-width:11em;margin-inline-start:auto}.sug{min-height:34px;padding:4px 10px;font-weight:500;color:var(--band);border-color:transparent;background:var(--soft)}
 :root[data-theme=dark] .sug{color:#9cc3ff}
 .part{color:var(--coral);font-weight:600}
 .fc{background:#fff2a8;color:#5c4b00;border-radius:4px;padding:0 5px;font-size:12px;font-weight:600;white-space:nowrap}
@@ -232,16 +232,19 @@ nav a{gap:8px;white-space:nowrap}nav svg{width:18px;height:18px;flex:none;fill:n
       <input class="grow" id="oq" type="search" placeholder="Search item #, description or size" aria-label="Search products">
       <select id="ocat" aria-label="Category"></select>
       <span class="seg"><label><input type="checkbox" id="oonly"> Ordered only</label></span>
-      <button id="fillSug" class="w" type="button">Fill suggested</button>
       <button id="copyO" type="button">Copy order</button>
       <button id="csvO" type="button" hidden>Download CSV</button>
       <button id="delO" class="w" type="button">Delete order…</button>
     </div>
+    <div class="note info" id="sgBar" hidden><p id="sgTxt"></p>
+      <label class="muted" style="display:flex;gap:8px;align-items:center">Style <select id="sgStyle" aria-label="Suggestion style"><option value="careful">Careful (−15%)</option><option value="usual">Usual</option><option value="grow">Grow (+15%)</option></select></label>
+      <span class="seg"><label><input type="checkbox" id="sgFull"> Top up to full containers</label></span>
+      <button id="fillSug" class="pri w" type="button">Fill suggested</button><button id="sgHow" type="button">How it works</button></div>
     <p class="muted" id="lockMsg" hidden>This order is no longer a draft, so quantities are locked. Set the status back to Draft to change them.</p>
     <div class="sheet"><div class="scroll"><table id="oT">
       <thead><tr><th>Item #</th><th>Description</th><th class="n">Cost each</th><th class="n">In stock</th><th class="n" id="refH">Last season</th><th class="n">Suggested</th><th class="n">Order pcs</th><th class="n">Cartons</th><th class="n">Line total</th></tr></thead>
       <tbody></tbody></table></div></div>
-    <p class="muted">Prices, std packs and volumes come from the order season’s own price list; “was” shows the compared season’s price. Suggested = the compared season’s quantity minus your stock, rounded up to full cartons.</p>
+    <p class="muted">Prices, std packs and volumes come from the order season’s own price list; “was” shows the compared season’s price. Suggested = what you usually order (your recent seasons, the newest counting most), adjusted for the trend, minus your stock, rounded to full cartons.</p>
   </section>
 
   <section id="v-seasons" hidden>
@@ -356,7 +359,7 @@ const LS={get(k,d){try{return JSON.parse(localStorage.getItem('intexo.'+k))??d}c
 
 let db=null,dl=null,canWrite=true,canWriteKnown=false,dbState='wait';
 const S={pls:{},stock:{qty:{}},set:{currency:'USD'},seasons:[],legacy:null};
-const EX={};const ui={view:'order',t:LS.get('t',null),r:LS.get('r',null),q:'',c:'',only:false,box:LS.get('box','hq')};
+const EX={};const ui={view:'order',t:LS.get('t',null),r:LS.get('r',null),q:'',c:'',only:false,box:LS.get('box','hq'),sgStyle:LS.get('sgStyle','usual'),sgFull:LS.get('sgFull',false)};
 
 /* ---------- formatting ---------- */
 let fmC;const setFmt=()=>{const c=(S.set.currency||'USD').toUpperCase();try{fmC=new Intl.NumberFormat(undefined,{style:'currency',currency:c,maximumFractionDigits:2})}catch{fmC=new Intl.NumberFormat(undefined,{maximumFractionDigits:2})}};setFmt();
@@ -382,7 +385,41 @@ const cmpIn=s=>(ka,kb)=>{const a=itemIn(s,ka),b=itemIn(s,kb),pa=a?.pos,pb=b?.pos
 function totals(s){let n=0,pcs=0,val=0,ctn=0,cbm=0,kg=0;if(s)for(const[k,q]of Object.entries(s.lines||{})){if(!(q>0))continue;const c=Math.ceil(q/ctnOf(s,k)),it=itemIn(s,k)||anyItem(k);n++;pcs+=q;val+=q*priceOf(s,k);ctn+=c;cbm+=c*cbmOf(s,k);kg+=c*(it?.kg||0)}return{n,pcs,val,ctn,cbm,kg}}
 const catList=s=>{const its=itemsOf(s),m=new Set();for(const k of Object.keys(its).sort(cmpIn(s)))m.add(catKey(its[k]));return[...m]};
 const allCats=()=>{const m=new Set();for(const p of Object.values(S.pls))for(const i of Object.values(p.items||{}))m.add(i.cat||'Other');return[...m].sort()};
-const sugOf=(k,ref,t)=>{const last=ref?.lines?.[k]||0;const need=last-(S.stock.qty[k]||0);if(need<=0)return 0;const c=ctnOf(t,k);return Math.ceil(need/c)*c};
+/* ---------- smart suggestions: usual order (recent seasons weighted) x trend - stock, in full cartons ---------- */
+const STYLE={careful:.85,usual:1,grow:1.15};
+function smart(t){const out={map:{},H:[]};if(!t)return out;const ty=sYear(t),H=sorted().filter(s=>s.id!==t.id&&sYear(s)<=ty&&Object.values(s.lines||{}).some(q=>q>0)).slice(0,4);out.H=H;if(!H.length)return out;
+  const f=STYLE[ui.sgStyle]||1,its=itemsOf(t),hasPL=Object.keys(its).length>0,stockKnown=Object.values(S.stock.qty||{}).some(v=>v>0),W=[3,2,1,1];
+  const keys=new Set(H.flatMap(s=>Object.keys(s.lines||{}).filter(k=>s.lines[k]>0)));
+  for(const k of keys){let qs=H.map(s=>s.lines?.[k]||0);qs=qs.slice(0,qs.findLastIndex(q=>q>0)+1);
+    let sw=0,sq=0;qs.forEach((q,i)=>{sw+=W[i];sq+=q*W[i]});const usual=sq/sw,st=S.stock.qty[k]||0,c=ctnOf(t,k),o={q:0,usual:Math.round(usual),st,tag:'',why:'',short:''};
+    const hist=qs.map((q,i)=>`${H[i].name}: ${fn(q)}`).join(', ');
+    if(hasPL&&!its[k])o.tag='Not in this season’s price list';
+    else if(qs.length>=3&&!qs[0]&&!qs[1])o.tag='You stopped ordering it';
+    else{let want=usual*f;const notes=[];
+      if(qs[0]>0&&qs[1]>0){const r=qs[0]/qs[1];if(r>=1.2){want*=1.1;notes.push('rising, +10%')}else if(r<=.8){want*=.9;notes.push('falling, −10%')}}
+      if(!qs[0])notes.push('skipped last season');
+      if(stockKnown&&st===0&&qs[0]>0){want*=1.1;notes.push('sold out, +10%')}
+      if(f!==1)notes.push(f>1?'grow style, +15%':'careful style, −15%');
+      const need=want-st;o.q=need>=c*.5?Math.max(1,Math.round(need/c))*c:0;if(!o.q)o.tag=st>0?'Stock covers it':'';
+      o.short=`usual ${fn(o.usual)}${st?` − ${fn(st)} stock`:''}`;o.why=`You usually order ${fn(o.usual)} (${hist})${notes.length?' · '+notes.join(' · '):''} · ${fn(st)} in stock · ${fn(c)} per carton`}
+    if(!o.why)o.why=`${o.tag} (${hist})`;out.map[k]=o}
+  return out}
+/* what Fill would add: suggestions for lines that are still empty, optionally topped up carton by carton to full containers */
+function smartPlan(t){const SG=smart(t),add={},B=BOX[ui.box]||BOX.hq;for(const[k,o]of Object.entries(SG.map))if(o.q>0&&!(t.lines?.[k]>0))add[k]=o.q;
+  const tot=()=>totals({...t,lines:{...(t.lines||{}),...add}});let T=tot(),load=Math.max(T.cbm/B.cbm,T.kg/B.kg),topped=0,far=0;const gap=Math.ceil(load-1e-9)-load;
+  if(ui.sgFull&&load>0&&gap>.35)far=Math.round((1-gap)*100);
+  if(ui.sgFull&&load>0&&gap<=.35&&Object.keys(add).length){const goal=Math.ceil(load-1e-9),ks=Object.keys(add).sort((a,b)=>SG.map[b].usual*priceOf(t,b)-SG.map[a].usual*priceOf(t,a));let cbm=T.cbm,kg=T.kg,moved=true,guard=0;
+    while(moved&&guard++<400){moved=false;for(const k of ks){const c=ctnOf(t,k),dc=cbmOf(t,k),dk=(itemIn(t,k)||anyItem(k))?.kg||0;if(!(dc>0||dk>0))continue;
+        if(Math.max((cbm+dc)/B.cbm,(kg+dk)/B.kg)>goal+1e-9)continue;add[k]+=c;cbm+=dc;kg+=dk;topped++;moved=true}}
+    T=tot();load=Math.max(T.cbm/B.cbm,T.kg/B.kg)}
+  let val=0,pcs=0;for(const[k,q]of Object.entries(add)){val+=q*priceOf(t,k);pcs+=q}
+  return{SG,add,n:Object.keys(add).length,val,pcs,T,load,topped,far}}
+function sgBar(t){const bar=$('#sgBar');if(!t||t.status!=='draft'||!canWrite){bar.hidden=true;return}bar.hidden=false;$('#sgStyle').value=STYLE[ui.sgStyle]?ui.sgStyle:'usual';$('#sgFull').checked=!!ui.sgFull;
+  const P=smartPlan(t),names=P.SG.H.map(s=>s.name).join(', ');$('#fillSug').disabled=!P.n;
+  $('#sgTxt').innerHTML=!P.SG.H.length?'<b>Smart suggestion</b> needs at least one earlier season with an order. Import your past orders and it will study them.':
+    !P.n?`<b>Smart suggestion:</b> nothing more to add. Every suggested line already has a quantity, or your stock covers it.`:
+    `<b>Smart suggestion:</b> ${fn(P.n)} item${P.n>1?'s':''} · ${fn(P.pcs)} pcs · ${money(P.val)}, studied from ${h(names)} and your stock. With it the order is ${money(P.T.val)} · ${fn(+P.T.cbm.toFixed(1))} m³ · ${fn(+P.load.toFixed(2))} container${P.load>1?'s':''}${P.topped?` (${fn(P.topped)} cartons added to fill ${P.load>1.5?'them':'it'})`:''}.${P.far?` <span class="warn">Not topped up: the last container is only ${P.far}% full, too far to fill sensibly. ${Math.floor(P.load)?`Add lines yourself or trim the order to ${fn(Math.floor(P.load))} full container${Math.floor(P.load)>1?'s':''}.`:'Add more lines yourself.'}</span>`:''}`}
+const sugOf=(k,ref,t)=>smart(t).map[k]?.q||0;
 const plLabel=p=>p?[p.title||'Price list',p.eff].filter(Boolean).join(' · '):'';
 const yearOf=s=>(String(s||'').match(/20\d\d/)||[])[0]||'';
 const BOX={hq:{cbm:65,kg:21000},c40:{cbm:56.63,kg:21000},c20:{cbm:26.9,kg:14000}},MIN40={cbm:55.2,kg:20865};
@@ -459,7 +496,7 @@ function renderOrder(){pickSeasons();LS.set('t',ui.t);LS.set('r',ui.r);const L=s
   $('#ocat').innerHTML='<option value="">All categories</option>'+cl.map(k=>`<option value="${h(k)}"${k===ui.c?' selected':''}>${h(k)}</option>`).join('');
   summary();$('#refH').textContent=r?r.name:'Last season';
   if(busyIn('#oT')){dirty.oT=1;return}
-  const tb=$('#oT tbody');
+  const tb=$('#oT tbody');sgBar(t);const SG=smart(t).map;
   if(!t){tb.innerHTML=`<tr><td colspan="9" class="empty">Create a season to start an order.</td></tr>`;return}
   const its=itemsOf(t),keys=new Set([...Object.keys(its),...Object.keys(t.lines||{}).filter(k=>t.lines[k]>0),...Object.keys(r?.lines||{}).filter(k=>r.lines[k]>0)]);
   if(!keys.size){tb.innerHTML=`<tr><td colspan="9" class="empty">No products yet. <a href="#import" data-imp="${h(t.id)}">Import ${h(t.name)}’s price list</a>.</td></tr>`;return}
@@ -467,12 +504,12 @@ function renderOrder(){pickSeasons();LS.set('t',ui.t);LS.set('r',ui.r);const L=s
   const rows=[...keys].map(k=>({k,i:its[k]||null,cat:catKey(its[k])})).filter(o=>{
     if(ui.c&&o.cat!==ui.c)return false;if(ui.only&&!(t.lines?.[o.k]>0))return false;
     return !q||[o.k,nameOf(t,o.k),o.i?.size,o.i?.sizeIn,o.i?.suf].join(' ').toLowerCase().includes(q)}).sort((a,b)=>cmp(a.k,b.k));
-  let last='';tb.innerHTML=rows.map(o=>{const k=o.k,qv=t.lines?.[k]||0,c=ctnOf(t,k),sg=sugOf(k,r,t),p=priceOf(t,k),rp=r&&(itemIn(r,k)||r.prices?.[k]!=null)?priceOf(r,k):null;
+  let last='';tb.innerHTML=rows.map(o=>{const k=o.k,qv=t.lines?.[k]||0,c=ctnOf(t,k),so=SG[k],sg=so?.q||0,p=priceOf(t,k),rp=r&&(itemIn(r,k)||r.prices?.[k]!=null)?priceOf(r,k):null;
     const head=o.cat!==last?`<tr class="cat"><td colspan="9">${h(o.cat)}${o.i?.pk?` <span class="pk">· ${h(o.i.pk)}</span>`:''}</td></tr>`:'';last=o.cat;
     const was=rp!=null&&p&&Math.abs(rp-p)>0.004?`<small class="${rp<p?'up':'down'}">was ${money(rp)}</small>`:'';
     return head+`<tr data-k="${h(k)}"${qv>0?' class="has"':''}><td class="sku">${h(k)}${o.i?.suf?`<small>${h(o.i.suf)}</small>`:''}</td><td>${h(nameOf(t,k))}<small>${h(metaOf(o.i))}${fcTag(o.i)}</small></td>
     <td class="n">${o.i||t.prices?.[k]!=null?money(p):'<span class="muted">—</span>'}${was}</td><td class="n">${fn(S.stock.qty[k]||0)}</td><td class="n">${fn(r?.lines?.[k]||0)}</td>
-    <td class="n">${sg?`<button type="button" class="sug" data-s="${sg}"${lock?' disabled':''}>${fn(sg)}</button>`:'<span class="muted">—</span>'}</td>
+    <td class="n"${so?` title="${h(so.why)}"`:''}>${sg?`<button type="button" class="sug" data-s="${sg}"${lock?' disabled':''}>${fn(sg)}</button><small>${h(so.short)}</small>`:so?.tag?`<small>${h(so.tag)}</small>`:'<span class="muted">—</span>'}</td>
     <td class="n"><input class="qty" inputmode="numeric" aria-label="Order pieces for ${h(k)}" value="${qv||''}"${lock?' disabled':''}></td>
     <td class="n ct">${cartonTxt(qv,c)}</td><td class="n lt">${qv?money(qv*p):''}</td></tr>`}).join('')||`<tr><td colspan="9" class="empty">Nothing matches this filter.</td></tr>`}
 const cartonTxt=(q,c)=>!q?'':q%c?`<span class="part" title="Not a full carton">${fn(Math.ceil(q/c))}*</span>`:fn(q/c);
@@ -487,15 +524,16 @@ $('#ocat').addEventListener('change',e=>{ui.c=e.target.value;renderOrder()});
 $('#oonly').addEventListener('change',e=>{ui.only=e.target.checked;renderOrder()});
 $('#tSel').addEventListener('change',e=>{ui.t=e.target.value;if(ui.r===ui.t)ui.r=null;renderOrder()});
 $('#rSel').addEventListener('change',e=>{ui.r=e.target.value;renderOrder()});
-$('#boxSel').value=ui.box;$('#boxSel').addEventListener('change',e=>{ui.box=e.target.value;LS.set('box',ui.box);summary()});
+$('#boxSel').value=ui.box;$('#boxSel').addEventListener('change',e=>{ui.box=e.target.value;LS.set('box',ui.box);summary();sgBar(season(ui.t))});
 $('#stSel').addEventListener('change',e=>{const t=season(ui.t);if(!t)return;const v=e.target.value,p={status:v,updated:Date.now()};
   if(v!=='draft'){p.prices={};for(const k in t.lines||{})if(t.lines[k]>0&&t.prices?.[k]==null)p.prices[k]=itemIn(t,k)?.price||0}
   merge(t,p);patch('seasons/'+t.id,p);flush('seasons/'+t.id);renderOrder();toast(v==='draft'?'Back to draft: quantities unlocked.':`Marked ${STAT[v]}. Prices are frozen for this order.`)});
 $('#delO').addEventListener('click',()=>{const t=season(ui.t);if(!t)return toast('Pick a season first.');ordersDlg(t)});
-$('#fillSug').addEventListener('click',async()=>{const t=season(ui.t),r=season(ui.r);if(!t||t.status!=='draft')return toast('Pick a draft season first.');if(!r)return toast('Pick a season to compare with first.');
-  const add={};for(const k of Object.keys(r.lines||{})){const s=sugOf(k,r,t);if(s&&!(t.lines?.[k]>0))add[k]=s}
-  const n=Object.keys(add).length;if(!n)return toast('Nothing to fill: every suggested line already has a quantity.');
-  if(!await ask(`Fill ${n} empty lines with suggestions?`,`Uses ${r.name} minus your stock, rounded up to cartons. Lines you already typed stay as they are.`,'Fill'))return;
+$('#sgStyle').addEventListener('change',e=>{ui.sgStyle=e.target.value;LS.set('sgStyle',ui.sgStyle);renderOrder()});$('#sgFull').addEventListener('change',e=>{ui.sgFull=e.target.checked;LS.set('sgFull',ui.sgFull);renderOrder()});
+$('#sgHow').addEventListener('click',()=>form('How the suggestion is worked out',`<ol style="margin:0;padding-inline-start:20px;display:grid;gap:8px"><li><b>What you usually get.</b> Your last seasons’ orders of the item are averaged, the newest season counting three times, the one before twice, older ones once.</li><li><b>Trend.</b> If the last order was 20% or more above the one before, 10% is added; 20% or more below, 10% is taken off.</li><li><b>Stock.</b> What you have in stock is subtracted. If you ordered it last season and have none left, 10% is added because it sold out.</li><li><b>Cartons.</b> The result is rounded to full cartons of this season’s pack.</li><li><b>Left out.</b> Items you have not ordered for two seasons, items missing from this season’s price list, and items your stock already covers get no suggestion. New items with no history are yours to decide.</li></ol><p class="muted" style="margin:0">Hover or tap a suggested number to see its reasoning. Careful and Grow shift every suggestion by 15%.</p>`,'OK'));
+$('#fillSug').addEventListener('click',async()=>{const t=season(ui.t);if(!t||t.status!=='draft')return toast('Pick a draft season first.');
+  const P=smartPlan(t),add=P.add,n=P.n;if(!n)return toast('Nothing to fill: every suggested line already has a quantity.');
+  if(!await ask(`Fill ${n} empty lines with suggestions?`,`${fn(P.pcs)} pcs, ${money(P.val)}, based on ${P.SG.H.map(x=>x.name).join(', ')} and your stock${P.topped?`, topped up to ${fn(+P.load.toFixed(2))} containers`:''}. Lines you already typed stay as they are.`,'Fill'))return;
   t.lines=merge(t.lines||{},add);patch('seasons/'+t.id,{lines:add,updated:Date.now()});renderOrder();toast(`Filled ${n} lines.`)});
 function orderRows(){const t=season(ui.t);return Object.entries(t?.lines||{}).filter(([,q])=>q>0).sort((a,b)=>cmpIn(t)(a[0],b[0])).map(([k,q])=>{const i=itemIn(t,k)||anyItem(k)||{},c=Math.ceil(q/ctnOf(t,k));return{k,i:{...i,ctn:i.ctn||ctnOf(t,k),cbm:i.cbm||cbmOf(t,k)},name:nameOf(t,k),q,c,p:priceOf(t,k),cbm:c*cbmOf(t,k),kg:c*(i.kg||0)}})}
 const EXH=['ITEM#','SUFFIX','SIZE (inch)','SIZE (CM)','DESCRIPTION','STD PACK','PACK WT.KG','CTN. CBM','COST EACH','ORDER Qty pcs','ORDER QTY CTN','TOTAL US$','TOTAL CBM','TOTAL KG'];
@@ -537,13 +575,14 @@ $('#sT').addEventListener('click',async e=>{const b=e.target.closest('button');i
 async function newSeason(){const L=sorted(),y=new Date().getFullYear()+1,withPL=L.filter(ownPL);
   const f=await form('New season',`<label>Name<input name="name" required value="Season ${y}"></label>
     <label>Price list<select name="pl"><option value="">None yet — I’ll import this season’s price list</option>${withPL.map(s=>`<option value="${h(s.id)}">Copy ${h(s.name)}’s price list (${h(ownPL(s).title||'')})</option>`).join('')}</select></label>
-    <label>Order quantities<select name="from"><option value="">Empty order</option>${L.map(s=>`<option value="sug:${h(s.id)}">Suggested from ${h(s.name)} (minus my stock)</option><option value="copy:${h(s.id)}">Same quantities as ${h(s.name)}</option>`).join('')}</select></label>`,'Create');
+    <label>Order quantities<select name="from"><option value="">Empty order</option>${L.length?'<option value="smart:">Smart suggestion from my past seasons and stock</option>':''}${L.map(s=>`<option value="copy:${h(s.id)}">Same quantities as ${h(s.name)}</option>`).join('')}</select></label>`,'Create');
   if(!f)return;if(L.some(x=>x.name.toLowerCase()===f.name.trim().toLowerCase()))return toast(`There is already a season called ${f.name.trim()}.`);const name=f.name.trim()||`Season ${y}`,[how,src]=(f.from||'').split(':'),base=season(src),id='s-'+Date.now().toString(36),doc={name,status:'draft',lines:{},created:Date.now(),updated:Date.now()};
   S.seasons.push({id,...doc});const s=season(id);
   if(f.pl&&ownPL(season(f.pl))){const p=clone(ownPL(season(f.pl)));p.copiedFrom=season(f.pl).name;S.pls[id]=p;replace('pricelists/'+id,p)}
-  if(base)for(const k of Object.keys(base.lines||{})){const v=how==='copy'?base.lines[k]:sugOf(k,base,s);if(v>0)doc.lines[k]=v}
-  s.lines=doc.lines;ui.r=base?.id||ui.t;ui.t=id;await replace('seasons/'+id,doc);go('order');
-  toast(`${name} created${f.pl?' with a copy of '+season(f.pl).name+'’s price list':''}${base?`, ${Object.keys(doc.lines).length} lines`:''}.`)}
+  if(base)for(const k of Object.keys(base.lines||{})){const v=base.lines[k];if(v>0)doc.lines[k]=v}
+  if(how==='smart')for(const[k,o]of Object.entries(smart(s).map))if(o.q>0)doc.lines[k]=o.q;
+  s.lines=doc.lines;ui.r=base?.id||ui.t;const made=how==='smart'||base;ui.t=id;await replace('seasons/'+id,doc);go('order');
+  toast(`${name} created${f.pl?' with a copy of '+season(f.pl).name+'’s price list':''}${made?`, ${Object.keys(doc.lines).length} lines`:''}.`)}
 $('#newS').addEventListener('click',newSeason);$('#newS2').addEventListener('click',newSeason);
 
 /* ---------- price lists ---------- */
