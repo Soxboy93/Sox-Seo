@@ -129,14 +129,16 @@ nav a{gap:8px;white-space:nowrap}nav svg{width:18px;height:18px;flex:none;fill:n
 .sumbar{position:fixed;inset:0 0 auto 0;z-index:8;background:var(--band);color:#fff;padding:8px max(4vw,14px);display:flex;gap:6px 16px;align-items:center;flex-wrap:wrap;font-size:14px;box-shadow:0 6px 18px -8px rgba(0,0,0,.45);transform:translateY(-110%);transition:transform .2s}
 .sumbar.on{transform:none}.sumbar b{font:800 17px Archivo,Inter,sans-serif}.sumbar span{color:#cfe0ff}
 .sumbar .mt{flex:1 1 90px;max-width:220px;height:8px;border-radius:4px;background:rgba(255,255,255,.22);overflow:hidden}.sumbar .mt i{display:block;height:100%;background:var(--kraft);border-radius:4px}.sumbar .mt i.over{background:var(--coral)}
-#oT{min-width:860px}
+#oT{min-width:860px}#cT{min-width:720px}
+.csum{display:flex;flex-wrap:wrap;gap:6px 22px;align-items:baseline;padding:14px 16px;margin-bottom:12px}.csum b.big{font-size:28px;line-height:1.1}.csum span{color:var(--mute)}.csum .own{margin-inline-start:auto;font-size:13px}
+.pct{width:74px}
 .places{display:grid;gap:0;margin-top:14px}.places .orow:first-child{border-top:0}
 @media(min-width:701px) and (max-width:1100px){.bar{row-gap:4px}nav{width:100%;margin:0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}nav a{flex:1 0 auto;justify-content:center}}
 @media(max-width:700px){
  body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
  .band{padding-inline:12px}.top{padding-top:12px}.bar{justify-content:space-between;padding-bottom:12px}h1{font-size:18px}h2{font-size:21px}
- nav{position:fixed;inset:auto 0 0 0;z-index:9;margin:0;display:grid;grid-template-columns:repeat(6,1fr);gap:0;background:var(--paper);border-top:1px solid var(--line);padding:4px 2px calc(4px + env(safe-area-inset-bottom));box-shadow:0 -8px 20px -14px rgba(0,0,0,.4)}
- nav a{flex-direction:column;gap:2px;justify-content:center;padding:6px 0;font-size:11px;font-weight:600;color:var(--mute);border-radius:10px;min-height:52px;line-height:1.1}
+ nav{position:fixed;inset:auto 0 0 0;z-index:9;margin:0;display:grid;grid-template-columns:repeat(7,1fr);gap:0;background:var(--paper);border-top:1px solid var(--line);padding:4px 2px calc(4px + env(safe-area-inset-bottom));box-shadow:0 -8px 20px -14px rgba(0,0,0,.4)}
+ nav a{flex-direction:column;gap:2px;justify-content:center;padding:6px 0;font-size:10px;font-weight:600;color:var(--mute);border-radius:10px;min-height:52px;line-height:1.1;min-width:0;overflow:hidden}
  nav a.on{background:transparent;color:var(--band)}nav a.on svg{stroke-width:2.3}nav a:hover:not(.on){background:transparent}nav svg{width:22px;height:22px}
  :root[data-theme=dark] nav a.on{color:#9cc3ff}
  .toast{bottom:calc(78px + env(safe-area-inset-bottom))}
@@ -151,7 +153,8 @@ nav a{gap:8px;white-space:nowrap}nav svg{width:18px;height:18px;flex:none;fill:n
  #oT td:nth-child(1),#oT td:nth-child(2),#oT td[colspan]{grid-column:1/-1}#oT td:nth-child(1){font-size:15px}#oT td:nth-child(1) small{display:inline;margin-inline-start:6px}
  #oT td:nth-child(n+3):not([colspan])::before{content:attr(data-l);display:block;font-size:11px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
  #oT td:nth-child(7){grid-column:1/3}#oT td:nth-child(7) .qty{width:100%;text-align:start;font-weight:600}
- #oT tr.cat{display:block;padding:8px 10px;background:var(--bg)}#oT .sug{min-height:30px;padding:2px 10px}
+ #oT tr.cat{display:block;padding:8px 10px;background:var(--bg)}
+ #cT{min-width:0}#cT thead{display:none}#cT tr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px 8px;padding:12px 10px;border-bottom:1px solid var(--line)}#cT td{border:0;padding:0;text-align:start;background:none!important}#cT tr.has{background:color-mix(in srgb,var(--aqua) 9%,transparent)}#cT td:nth-child(1),#cT td:nth-child(2),#cT td[colspan]{grid-column:1/-1}#cT td:nth-child(1){font-size:15px}#cT td:nth-child(1) small{display:inline;margin-inline-start:6px}#cT td:nth-child(n+3):not([colspan])::before{content:attr(data-l);display:block;font-size:11px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#cT td:nth-child(5){grid-column:1/3}#cT td:nth-child(5) .qty{width:100%;text-align:start;font-weight:600}#cT tr.cat{display:block;padding:8px 10px;background:var(--bg)}.csum .own{margin-inline-start:0}#oT .sug{min-height:30px;padding:2px 10px}
  .orow{flex-wrap:wrap}
 }
 @media(prefers-reduced-motion:reduce){.sumbar{transition:none}}
@@ -182,7 +185,7 @@ nav a{gap:8px;white-space:nowrap}nav svg{width:18px;height:18px;flex:none;fill:n
 #tip{position:fixed;z-index:20;pointer-events:none;background:light-dark(#0b1830,#e7eef9);color:light-dark(#fff,#0b1830);border-radius:8px;padding:8px 11px;font-size:13px;line-height:1.4;white-space:pre-line;max-width:min(280px,80vw);box-shadow:0 8px 24px rgba(0,0,0,.3);opacity:0;transition:opacity .12s}#tip.on{opacity:1}#tip::first-line{font-weight:600}
 @media(max-width:700px){.tm{height:300px}.cols{height:180px}.cols em{font-size:11px}.hb{grid-template-columns:minmax(70px,40%) minmax(0,1fr) auto}}
 </style>
-<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l]),#oT td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l]),#oT td:not([data-l]),#cT td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
 <header class="band top"><div class="wrap">
@@ -191,6 +194,7 @@ nav a{gap:8px;white-space:nowrap}nav svg{width:18px;height:18px;flex:none;fill:n
     <span class="pill" id="pill">Connecting…</span>
     <nav id="nav">
       <a href="#order" data-v="order"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8"/></svg><span>Order</span></a>
+      <a href="#customers" data-v="customers"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.8a3.5 3.5 0 010 6.4M18 14.3c2.1.8 3.5 2.7 3.5 5.7"/></svg><span>Customers</span></a>
       <a href="#seasons" data-v="seasons"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>Seasons</span></a>
       <a href="#prices" data-v="prices"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="8" cy="8" r="1.5"/></svg><span>Prices</span></a>
       <a href="#stock" data-v="stock"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V9l9-5 9 5v12M8 21v-8h8v8M8 17h8"/></svg><span>Stock</span></a>
@@ -250,6 +254,29 @@ nav a{gap:8px;white-space:nowrap}nav svg{width:18px;height:18px;flex:none;fill:n
       <thead><tr><th>Item #</th><th>Description</th><th class="n">Cost each</th><th class="n">In stock</th><th class="n" id="refH">Last season</th><th class="n">Suggested</th><th class="n">Order pcs</th><th class="n">Cartons</th><th class="n">Line total</th></tr></thead>
       <tbody></tbody></table></div></div>
     <p class="muted">Prices, std packs and volumes come from the order season’s own price list; “was” shows the compared season’s price. Suggested = what you usually order (your recent seasons, the newest counting most), adjusted for the trend, minus your stock, rounded to full cartons.</p>
+  </section>
+
+  <section id="v-customers" hidden>
+    <div class="tools">
+      <label>Customer order<select id="cSel"></select></label>
+      <button id="cNew" class="pri w" type="button">New customer order</button>
+      <button id="cRen" class="w" type="button">Rename</button>
+      <label>Season price list<select id="cSeason" class="w"></select></label>
+      <label>Extra on price %<input id="cPct" class="pct w" inputmode="decimal" aria-label="Extra percent on the season price"></label>
+    </div>
+    <div class="sheet csum" id="cSum"></div>
+    <div class="tools">
+      <input class="grow" id="cq" type="search" placeholder="Search item #, description or size" aria-label="Search products">
+      <select id="ccat" aria-label="Category"></select>
+      <span class="seg"><label><input type="checkbox" id="conly"> Ordered only</label></span>
+      <button id="cCopy" type="button">Copy order</button>
+      <button id="cCsv" type="button" hidden>Download CSV</button>
+      <button id="cDel" class="w" type="button">Delete order…</button>
+    </div>
+    <div class="sheet"><div class="scroll"><table id="cT">
+      <thead><tr><th>Item #</th><th>Description</th><th class="n">Price each</th><th class="n">In stock</th><th class="n">Order pcs</th><th class="n">Cartons</th><th class="n">Line total</th></tr></thead>
+      <tbody></tbody></table></div></div>
+    <p class="muted" id="cNote"></p>
   </section>
 
   <section id="v-seasons" hidden>
@@ -363,8 +390,8 @@ const STAT={draft:'Draft',sent:'Sent to factory',confirmed:'Confirmed',received:
 const LS={get(k,d){try{return JSON.parse(localStorage.getItem('intexo.'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('intexo.'+k,JSON.stringify(v))}catch{}}};
 
 let db=null,dl=null,canWrite=true,canWriteKnown=false,dbState='wait';
-const S={pls:{},stock:{qty:{}},set:{currency:'USD'},seasons:[],legacy:null};
-const EX={};const ui={view:'order',t:LS.get('t',null),r:LS.get('r',null),q:'',c:'',only:false,box:LS.get('box','hq'),sgStyle:LS.get('sgStyle','usual'),sgRule:LS.get('sgRule',null),sgRep:LS.get('sgRep',false),sgMsg:LS.get('sgMsg',''),sgFull:LS.get('sgFull',false)};
+const S={pls:{},stock:{qty:{}},set:{currency:'USD'},seasons:[],cos:[],legacy:null};
+const EX={};const ui={co:LS.get('co',null),cq:'',cc:'',conly:false,view:'order',t:LS.get('t',null),r:LS.get('r',null),q:'',c:'',only:false,box:LS.get('box','hq'),sgStyle:LS.get('sgStyle','usual'),sgRule:LS.get('sgRule',null),sgRep:LS.get('sgRep',false),sgMsg:LS.get('sgMsg',''),sgFull:LS.get('sgFull',false)};
 
 /* ---------- product photos (from intexjor.com, stored with the page as p/<item>.webp) ---------- */
 const PH=new Set('1,10325,10381,11070,11410,11489,11871,26166,26168,26326,26330,26334,26340,26356,26364,26368,26374,26378,26384,26602,26604,26634,26636,26638,26642,26644,26646,26648,26652,26656,26662,26664,26666,26668,26670,26676,26680,26688,26690,26700,26702,26710,26712,26716,26720,26722,26724,26726,26730,26732,26742,26744,26746,26756,26770,26780,26784,26788,26790,26792,26796,26798,28000,28002,28003,28004,28005,28006,28007,28010,28011,28012,28013,28014,28015,28016,28017,28018,28020,28021,28022,28023,28026,28028,28029,28030,28031,28032,28036,28037,28038,28039,28040,28041,28048,28051,28054,28064,28065,28066,28067,28075,28076,28077,28078,28079,28080,28082,28083,28084,28085,28086,28087,28088,28089,28090,28091,28093,28099,28101,28106,28108,28116,28118,28120,28122,28130,28132,28142,28143,28158,28200,28202,28205,28206,28208,28209,28210,28212,28242,28266,28270,28271,28272,28273,28274,28290,28412,28426,28428,28440,28442,28446,28450,28452,28458,28462,28464,28472,28486,28494,28500,28502,28503,28505,28506,28514,28515,28520,28523,28530,28532,28533,28534,28535,28536,28537,28602,28604,28605,28606,28607,28620,28623,28624,28626,28627,28628,28636,28638,28684,28685,28690,28695,28697,28698,29000,29001,29002,29003,29005,29007,29011,29012,29026,29029,29040,29041,29044,29045,29050,29051,29052,29053,29054,29055,29056,29057,29059,29060,29061,29080,29081,29083,29084,44001,44002,44003,44004,44005,44007,44008,44106,44107,44111,44112,44113,44114,44120,44121,44122,44123,44125,44126,44130,44131,44133,44134,44151,44152,44601,44669,44672,45642,48259,48260,48267,48400,48402,48404,48523,48593,48594,48674,48677,48701,48702,49600,49602,55503,55504,55507,55508,55602,55603,55609,55610,55611,55642,55647,55648,55655,55682,55684,55685,55693,55694,55915,55916,55929,55949,55975,55977,55978,55983,55985,55991,55992,56126,56132,56138,56139,56148,56182,56191,56251,56256,56261,56262,56263,56265,56267,56268,56274,56283,56289,56294,56433,56441,56451,56452,56475,56483,56490,56493,56495,56500,56508,56573,56574,56581,56585,56587,56590,56591,56664,56669,56794,56801,56802,56805,56822,56825,56841,56843,56874,56875,57100,57104,57106,57107,57113,57114,57124,57135,57147,57149,57154,57158,57161,57162,57165,57166,57167,57173,57177,57180,57181,57190,57195,57254,57288,57291,57403,57412,57422,57440,57444,57453,57470,57471,57480,57482,57510,57520,57524,57525,57528,57531,57536,57550,57551,57552,57555,57556,57557,57558,57559,57561,57562,57563,57564,57576,57584,57605,57803,57804,58152,58159,58165,58167,58172,58221,58263,58292,58329,58330,58331,58332,58354,58355,58356,58412,58417,58419,58426,58427,58431,58432,58434,58435,58438,58446,58448,58467,58472,58477,58480,58484,58485,58487,58497,58504,58507,58523,58535,58546,58561,58562,58571,58590,58640,58641,58642,58652,58660,58671,58725,58727,58728,58729,58731,58738,58739,58752,58753,58754,58762,58764,58766,58770,58771,58774,58777,58781,58788,58790,58791,58793,58802,58807,58821,58825,58836,58837,58849,58854,58856,58859,58868,58889,58890,58894,58924,59020,59030,59040,59065,59220,59221,59230,59241,59242,59251,59252,59256,59258,59259,59260,59262,59266,59271,59380,59409,59416,59421,59431,59460,59570,59574,59586,59590,59623,59631,59642,59651,59661,59703,59711,59717,59720,59830,59894,59895,64011,64012,64013,64097,64098,64101,64102,64103,64106,64107,64108,64109,64112,64114,64116,64118,64122,64124,64126,64132,64136,64141,64142,64143,64144,64146,64148,64150,64157,64159,64162,64164,64166,64168,64177,64179,64187,64189,64412,64414,64418,64426,64428,64448,64478,64488,64490,64755,64756,64757,64758,64759,64760,64761,64762,64763,64765,64777,64778,64779,64824,64902,64904,64906,64926,66312,66313,66324,66325,66332,66333,66334,66505,66551,66552,66571,66616,66634,66635,66636,66637,66638,66640,66642,66644,66646,66647,66803,66810,66811,67766,67768,67770,67997,67998,67999,68209,68241,68242,68245,68247,68303,68305,68306,68307,68309,68324,68325,68347,68351,68367,68370,68373,68376,68380,68381,68395,68396,68556,68564,68575,68579,68582,68590,68600,68605,68609,68610,68612,68614,68615,68624,68631,68672,68675,68676,69611,69613,69625,69629,9921'.split(','));
@@ -496,7 +523,7 @@ if(!BOX[ui.box])ui.box='hq';
 /* ---------- write queue: one write at a time per document ---------- */
 const Q={};let pending=0,lastErr='';
 const qd=p=>Q[p]||(Q[p]={p:null,t:0,chain:Promise.resolve()});
-const cur=p=>{const[a,b]=p.split('/');return a==='pricelists'?S.pls[b]||{}:p==='app/stock'?S.stock:p==='app/settings'?S.set:season(b)||{}};
+const cur=p=>{const[a,b]=p.split('/');return a==='pricelists'?S.pls[b]||{}:a==='corders'?S.cos.find(c=>c.id===b)||{}:p==='app/stock'?S.stock:p==='app/settings'?S.set:season(b)||{}};
 function patch(p,data){if(!db||!canWrite)return;const x=qd(p);x.p=merge(x.p||{},clone(data));clearTimeout(x.t);x.t=setTimeout(()=>flush(p),700);pill()}
 function flush(p){const x=qd(p);clearTimeout(x.t);const d=x.p;x.p=null;if(d)x.chain=x.chain.then(()=>write(p,d,'patch'));return x.chain}
 function replace(p,data){if(!db)return Promise.resolve();flush(p);const x=qd(p);x.chain=x.chain.then(()=>write(p,data,'set'));return x.chain}
@@ -514,7 +541,7 @@ function pill(){const el=$('#pill');const busy=pending>0||Object.values(Q).some(
 const overlay=(p,d)=>{const x=Q[p];return x&&x.p?merge(clone(d),x.p):clone(d)};
 
 /* ---------- views ---------- */
-function route(){const v=(location.hash||'#order').slice(1);ui.view=['order','seasons','prices','stock','charts','import','scan'].includes(v)?v:'order';
+function route(){const v=(location.hash||'#order').slice(1);ui.view=['order','customers','seasons','prices','stock','charts','import','scan'].includes(v)?v:'order';
   $$('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===(ui.view==='scan'?'stock':ui.view)));
   $$('main section').forEach(s=>s.hidden=s.id!=='v-'+ui.view);$('#hero').hidden=ui.view!=='order';sumShow();hideTip();render()}
 addEventListener('hashchange',route);
@@ -525,7 +552,7 @@ function pickSeasons(){const L=sorted();if(!season(ui.t))ui.t=(L.find(s=>s.statu
 const opts=(sel,list,v,empty,lab=s=>s.name)=>{sel.innerHTML=(empty?`<option value="">${h(empty)}</option>`:'')+list.map(s=>`<option value="${h(s.id)}"${s.id===v?' selected':''}>${h(lab(s))}</option>`).join('')};
 
 function render(){setFmt();legacy();
-  if(ui.view==='order')renderOrder();else if(ui.view==='seasons')renderSeasons();else if(ui.view==='prices')renderPrices();else if(ui.view==='stock')renderStock();else if(ui.view==='scan')renderScan();else if(ui.view==='charts')renderCharts();else renderImport()}
+  if(ui.view==='order')renderOrder();else if(ui.view==='customers')renderCust();else if(ui.view==='seasons')renderSeasons();else if(ui.view==='prices')renderPrices();else if(ui.view==='stock')renderStock();else if(ui.view==='scan')renderScan();else if(ui.view==='charts')renderCharts();else renderImport()}
 const busyIn=sel=>{const a=document.activeElement;return a&&a.tagName==='INPUT'&&a.closest(sel)};
 const dirty={};$('main').addEventListener('focusout',()=>setTimeout(()=>{for(const k in dirty)if(dirty[k]&&!busyIn('#'+k)){dirty[k]=0;render()}},0));
 
@@ -614,6 +641,55 @@ $('#copyO').addEventListener('click',()=>{const t=season(ui.t);if(!t)return;cons
 $('#csvO').addEventListener('click',async()=>{const t=season(ui.t);if(!t||!dl)return;const R=orderRows(),T=totals(t),q=v=>`"${String(v).replace(/"/g,'""')}"`;if(!R.length)return toast('This order has no lines yet.');
   const csv=[EXH.map(q).join(','),...R.map(o=>exRow(o).map(q).join(',')),exTot(T).map(q).join(',')].join('\r\n');
   try{await dl.save({filename:`intex-order-${t.name.replace(/[^\w-]+/g,'-').toLowerCase()}.csv`,data:'﻿'+csv})}catch(e){if(e?.code!=='declined')toast('Download is not available here — use Copy order instead.')}});
+
+/* ---------- customer orders: season price list + a percentage ---------- */
+const co=id=>S.cos.find(c=>c.id===id)||null;
+const coList=()=>[...S.cos].sort((a,b)=>(b.created||0)-(a.created||0));
+const coPct=c=>c?.pct==null?5:Math.max(0,+c.pct||0);
+const coSeason=c=>season(c?.season)||season(ui.t)||sorted()[0]||null;
+const coPrice=(c,s,k)=>Math.round((itemIn(s,k)?.price||0)*(100+coPct(c)))/100;
+function coTotals(c,s){let n=0,pcs=0,val=0,cost=0,ctn=0,cbm=0;for(const[k,q]of Object.entries(c?.lines||{}))if(q>0){n++;pcs+=q;val+=q*coPrice(c,s,k);cost+=q*(itemIn(s,k)?.price||0);const x=Math.ceil(q/ctnOf(s,k));ctn+=x;cbm+=x*cbmOf(s,k)}return{n,pcs,val,cost,ctn,cbm}}
+function coSum(c,s){const T=coTotals(c,s);$('#cSum').innerHTML=c?`<b class="big">${money(T.val)}</b><span><b>${fn(T.pcs)}</b> pcs · <b>${fn(T.ctn)}</b> cartons · <b>${fn(+T.cbm.toFixed(2))}</b> m³ · <b>${T.n}</b> lines</span><span class="own">Season price ${money(T.cost)} · your extra ${money(T.val-T.cost)}</span>`:'<span>No customer order yet. Press “New customer order” to start one.</span>'}
+function renderCust(){const L=coList();if(!co(ui.co))ui.co=L[0]?.id||null;LS.set('co',ui.co);const c=co(ui.co),s=coSeason(c),SL=sorted();
+  opts($('#cSel'),L,ui.co,L.length?null:'None yet');opts($('#cSeason'),SL,s?.id,SL.length?null:'No seasons yet');
+  for(const id of['cRen','cDel','cCopy','cCsv','cSeason','cPct'])$('#'+id).disabled=!c||(!canWrite&&id!=='cCopy'&&id!=='cCsv');$('#cNew').disabled=!canWrite||!SL.length;
+  if(document.activeElement!==$('#cPct'))$('#cPct').value=c?coPct(c):'';
+  const cl=catList(s);if(ui.cc&&!cl.includes(ui.cc))ui.cc='';
+  $('#ccat').innerHTML='<option value="">All categories</option>'+cl.map(k=>`<option value="${h(k)}"${k===ui.cc?' selected':''}>${h(k)}</option>`).join('');
+  coSum(c,s);$('#cNote').textContent=c&&s?`Prices here are ${s.name}’s price list plus ${fn(coPct(c))}%, rounded to the cent. This list is separate from your own order to Intex and does not change your stock.`:'';
+  if(busyIn('#cT')){dirty.cT=1;return}const tb=$('#cT tbody');
+  if(!c){tb.innerHTML=`<tr><td colspan="7" class="empty">${SL.length?'No customer order yet.':'Create a season and import its price list first.'}</td></tr>`;return}
+  const its=itemsOf(s),keys=new Set([...Object.keys(its),...Object.keys(c.lines||{}).filter(k=>c.lines[k]>0)]);
+  if(!keys.size){tb.innerHTML=`<tr><td colspan="7" class="empty">${h(s?.name||'This season')} has no price list yet.</td></tr>`;return}
+  const q=ui.cq.toLowerCase(),lock=!canWrite,cmp=cmpIn(s);
+  const rows=[...keys].map(k=>({k,i:its[k]||null,cat:catKey(its[k])})).filter(o=>{if(ui.cc&&o.cat!==ui.cc)return false;if(ui.conly&&!(c.lines?.[o.k]>0))return false;
+    return !q||[o.k,nameOf(s,o.k),o.i?.size,o.i?.sizeIn,o.i?.suf].join(' ').toLowerCase().includes(q)}).sort((a,b)=>cmp(a.k,b.k));
+  let last='';tb.innerHTML=rows.map(o=>{const k=o.k,qv=c.lines?.[k]||0,n=ctnOf(s,k),p=coPrice(c,s,k);
+    const head=o.cat!==last?`<tr class="cat"><td colspan="7">${h(o.cat)}${o.i?.pk?` <span class="pk">· ${h(o.i.pk)}</span>`:''}</td></tr>`:'';last=o.cat;
+    return head+`<tr data-k="${h(k)}"${qv>0?' class="has"':''}><td class="sku">${ph(k)}${h(k)}${o.i?.suf?`<small>${h(o.i.suf)}</small>`:''}</td><td>${h(nameOf(s,k))}<small>${h(metaOf(o.i))}</small></td>
+    <td class="n">${o.i?money(p):'<span class="muted">—</span>'}</td><td class="n">${fn(S.stock.qty[k]||0)}</td>
+    <td class="n"><input class="qty" inputmode="numeric" aria-label="Customer order pieces for ${h(k)}" value="${qv||''}"${lock?' disabled':''}></td>
+    <td class="n ct">${cartonTxt(qv,n)}</td><td class="n lt">${qv?money(qv*p):''}</td></tr>`}).join('')||`<tr><td colspan="7" class="empty">Nothing matches this filter.</td></tr>`}
+$('#cT').addEventListener('input',e=>{if(!e.target.classList.contains('qty'))return;e.target.value=e.target.value.replace(/[^0-9]/g,'');const c=co(ui.co),s=coSeason(c),tr=e.target.closest('tr'),k=tr.dataset.k,v=Math.max(0,Math.round(+e.target.value)||0);if(!c||!canWrite)return;
+  c.lines=c.lines||{};c.lines[k]=v;tr.classList.toggle('has',v>0);tr.querySelector('.ct').innerHTML=cartonTxt(v,ctnOf(s,k));tr.querySelector('.lt').textContent=v?money(v*coPrice(c,s,k)):'';coSum(c,s);patch('corders/'+c.id,{lines:{[k]:v},updated:Date.now()})});
+$('#cT').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.classList.contains('qty')){e.preventDefault();const all=$$('#cT .qty:not(:disabled)'),i=all.indexOf(e.target);all[i+(e.shiftKey?-1:1)]?.focus()}});
+$('#cq').addEventListener('input',e=>{ui.cq=e.target.value;renderCust()});$('#ccat').addEventListener('change',e=>{ui.cc=e.target.value;renderCust()});$('#conly').addEventListener('change',e=>{ui.conly=e.target.checked;renderCust()});
+$('#cSel').addEventListener('change',e=>{ui.co=e.target.value;renderCust()});
+$('#cSeason').addEventListener('change',e=>{const c=co(ui.co);if(!c)return;c.season=e.target.value;patch('corders/'+c.id,{season:c.season,updated:Date.now()});renderCust()});
+$('#cPct').addEventListener('change',e=>{const c=co(ui.co);if(!c)return;const v=Math.min(500,Math.max(0,num(e.target.value)||0));c.pct=v;e.target.value=v;patch('corders/'+c.id,{pct:v,updated:Date.now()});renderCust();toast(`Prices are now the season price plus ${fn(v)}%.`)});
+$('#cNew').addEventListener('click',async()=>{const name=await askText('New customer order','Customer name','');if(!name)return;const id='c-'+Date.now().toString(36),d={name:String(name).trim().slice(0,80),season:(season(ui.t)||sorted()[0])?.id||'',pct:5,lines:{},created:Date.now(),updated:Date.now()};
+  S.cos.push({...d,id});ui.co=id;ui.conly=false;$('#conly').checked=false;await replace('corders/'+id,d);renderCust();toast(`Order for ${d.name} created at season price + 5%.`)});
+$('#cRen').addEventListener('click',async()=>{const c=co(ui.co);if(!c)return;const name=await askText('Rename customer order','Customer name',c.name||'');if(!name)return;c.name=String(name).trim().slice(0,80);patch('corders/'+c.id,{name:c.name,updated:Date.now()});renderCust()});
+$('#cDel').addEventListener('click',async()=>{const c=co(ui.co);if(!c)return;const T=coTotals(c,coSeason(c));if(!await ask(`Delete the order for ${c.name}?`,`${T.n} lines, ${money(T.val)}. This cannot be undone.`,'Delete'))return;S.cos=S.cos.filter(x=>x.id!==c.id);ui.co=null;await remove('corders/'+c.id);renderCust();toast('Customer order deleted.')});
+const CXH=['ITEM#','DESCRIPTION','SIZE','STD PACK','PRICE EACH','ORDER PCS','CARTONS','TOTAL','TOTAL CBM'];
+function coRows(c,s){return Object.entries(c?.lines||{}).filter(([,q])=>q>0).sort((a,b)=>cmpIn(s)(a[0],b[0])).map(([k,q])=>{const i=itemIn(s,k)||{},n=Math.ceil(q/ctnOf(s,k)),p=coPrice(c,s,k);return[k,nameOf(s,k),i.size||'',ctnOf(s,k),p.toFixed(2),q,n,(q*p).toFixed(2),(n*cbmOf(s,k)).toFixed(3)]})}
+const coFoot=T=>['TOTAL','','','','',T.pcs,T.ctn,T.val.toFixed(2),T.cbm.toFixed(3)];
+$('#cCopy').addEventListener('click',()=>{const c=co(ui.co),s=coSeason(c);if(!c)return;const R=coRows(c,s);if(!R.length)return toast('This order has no lines yet.');
+  const txt=[`Customer order: ${c.name} · ${s.name}`,CXH.join('\t'),...R.map(r=>r.join('\t')),coFoot(coTotals(c,s)).join('\t')].join('\n');
+  Promise.resolve().then(()=>navigator.clipboard.writeText(txt)).then(()=>toast(`Copied ${R.length} lines — paste into Excel, WhatsApp or an email.`)).catch(()=>showText('Copy this order',txt))});
+$('#cCsv').addEventListener('click',async()=>{const c=co(ui.co),s=coSeason(c);if(!c||!dl)return;const R=coRows(c,s),q=v=>`"${String(v).replace(/"/g,'""')}"`;if(!R.length)return toast('This order has no lines yet.');
+  const csv=[CXH.map(q).join(','),...R.map(r=>r.map(q).join(',')),coFoot(coTotals(c,s)).map(q).join(',')].join('\r\n');
+  try{await dl.save({filename:`customer-order-${c.name.replace(/[^\w-]+/g,'-').toLowerCase()}.csv`,data:'﻿'+csv})}catch(e){if(e?.code!=='declined')toast('Download is not available here — use Copy order instead.')}});
 
 /* ---------- seasons ---------- */
 function renderSeasons(){const L=sorted();
@@ -1183,7 +1259,7 @@ async function start(){route();
   db=await claude.use('db').catch(()=>null);
   if(!db){dbState='none';clearTimeout(tm);note('The database is not available in this view. Open the page on claude.ai while signed in to save orders.');pill();return}
   const user=await claude.use('user').catch(()=>null);const cw=user?await user.can('data.write').catch(()=>null):null;if(cw===false){canWrite=false;document.body.classList.add('ro')}if(cw!=null)canWriteKnown=true;
-  claude.use('downloads').then(d=>{dl=d;$('#csvO').hidden=!d}).catch(()=>{});
+  claude.use('downloads').then(d=>{dl=d;$('#csvO').hidden=!d;$('#cCsv').hidden=!d}).catch(()=>{});
   const ok=snap=>{if(!snap.metadata.fromCache&&!got){got=true;clearTimeout(tm);note('')}};
   const die=e=>{clearTimeout(tm);note(e?.code==='revoked'?'This page lost its connection to the database. Reload to reconnect.':'The database stopped answering. Reload the page to try again.')};
   const re=()=>{clearTimeout(re.t);re.t=setTimeout(render,30)};
@@ -1191,6 +1267,7 @@ async function start(){route();
   db.doc('app/stock').onSnapshot(s=>{EX['app/stock']=s.exists;S.stock=s.exists?overlay('app/stock',s.data()):{qty:{}};S.stock.qty=S.stock.qty||{};ok(s);re()},die);
   db.doc('app/catalog').onSnapshot(s=>{EX['app/catalog']=s.exists;S.legacy=s.exists?s.data():null;ok(s);re()},die);
   db.collection('pricelists').onSnapshot(s=>{const m={};for(const d of s.docs){EX['pricelists/'+d.id]=true;m[d.id]=overlay('pricelists/'+d.id,d.data());m[d.id].items=m[d.id].items||{}}S.pls=m;ok(s);re()},die);
+  db.collection('corders').onSnapshot(s=>{S.cos=s.docs.map(d=>{EX['corders/'+d.id]=true;return{...overlay('corders/'+d.id,d.data()),id:d.id}});ok(s);re()},die);
   db.collection('seasons').onSnapshot(s=>{S.seasons=s.docs.map(d=>{EX['seasons/'+d.id]=true;return{...overlay('seasons/'+d.id,d.data()),id:d.id}});ok(s);re()},die);pill()}
 start();
 }
