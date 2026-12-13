@@ -271,6 +271,7 @@ nav a{gap:8px;white-space:nowrap}nav svg{width:18px;height:18px;flex:none;fill:n
       <select id="ccat" aria-label="Category"></select>
       <span class="seg"><label><input type="checkbox" id="conly"> Ordered only</label></span>
       <button id="cCopy" type="button">Copy order</button>
+      <button id="cPdf" class="pri" type="button" hidden>PDF with photos</button>
       <button id="cCsv" type="button" hidden>Download CSV</button>
       <button id="cDel" class="w" type="button">Delete order…</button>
     </div>
@@ -670,7 +671,7 @@ function coTotals(c,s){let n=0,pcs=0,val=0,cost=0,ctn=0,cbm=0;for(const[k,q]of O
 function coSum(c,s){const T=coTotals(c,s);$('#cTot').hidden=!c;if(c){const cm=coCom(c,T);$('#cTotV').textContent=money(T.val);$('#cComV').textContent=money(cm);$('#cGrand').textContent=money(T.val+cm);if(document.activeElement!==$('#cCom'))$('#cCom').value=c.com||'';$('#cComT').value=c.comT==='amt'?'amt':'pct';$('#cCom').disabled=$('#cComT').disabled=!canWrite}$('#cSum').innerHTML=c?`<b class="big">${money(T.val)}</b><span><b>${fn(T.pcs)}</b> pcs · <b>${fn(T.ctn)}</b> cartons · <b>${fn(+T.cbm.toFixed(2))}</b> m³ · <b>${T.n}</b> lines</span><span class="own">Season price ${money(T.cost)} · your extra ${money(T.val-T.cost)}</span>`:'<span>No customer order yet. Press “New customer order” to start one.</span>'}
 function renderCust(){const L=coList();if(!co(ui.co))ui.co=L[0]?.id||null;LS.set('co',ui.co);const c=co(ui.co),s=coSeason(c),SL=sorted();
   opts($('#cSel'),L,ui.co,L.length?null:'None yet');opts($('#cSeason'),SL,s?.id,SL.length?null:'No seasons yet');
-  for(const id of['cRen','cDel','cCopy','cCsv','cSeason'])$('#'+id).disabled=!c||(!canWrite&&id!=='cCopy'&&id!=='cCsv');$('#cNew').disabled=!canWrite||!SL.length;
+  for(const id of['cRen','cDel','cCopy','cCsv','cPdf','cSeason'])$('#'+id).disabled=!c||(!canWrite&&id!=='cCopy'&&id!=='cCsv'&&id!=='cPdf');$('#cNew').disabled=!canWrite||!SL.length;
   const cl=catList(s);if(ui.cc&&!cl.includes(ui.cc))ui.cc='';
   $('#ccat').innerHTML='<option value="">All categories</option>'+cl.map(k=>`<option value="${h(k)}"${k===ui.cc?' selected':''}>${h(k)}</option>`).join('');
   coSum(c,s);$('#cNote').textContent=c&&s?`Prices here are ${s.name}’s price list plus ${fn(coPct())}%, rounded to the cent. This list is separate from your own order to Intex and does not change your stock.`:'';
@@ -708,6 +709,37 @@ $('#cCopy').addEventListener('click',()=>{const c=co(ui.co),s=coSeason(c);if(!c)
 $('#cCsv').addEventListener('click',async()=>{const c=co(ui.co),s=coSeason(c);if(!c||!dl)return;const R=coRows(c,s),q=v=>`"${String(v).replace(/"/g,'""')}"`;if(!R.length)return toast('This order has no lines yet.');
   const csv=[CXH.map(q).join(','),...R.map(r=>r.map(q).join(',')),...coFoot(coTotals(c,s),c).map(r=>r.map(q).join(','))].join('\r\n');
   try{await dl.save({filename:`customer-order-${c.name.replace(/[^\w-]+/g,'-').toLowerCase()}.csv`,data:'﻿'+csv})}catch(e){if(e?.code!=='declined')toast('Download is not available here — use Copy order instead.')}});
+
+/* customer order as a PDF with photos: pages are drawn on a canvas so any script (Arabic names too) prints */
+const loadImg=src=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error('image'));i.src=src});
+async function coPdf(c,s){const cmp=cmpIn(s),R=Object.entries(c.lines||{}).filter(([,q])=>q>0).sort((a,b)=>cmp(a[0],b[0])).map(([k,q])=>{const i=itemIn(s,k),p=coPrice(c,s,k);return{k,name:nameOf(s,k),meta:metaOf(i),q,n:Math.ceil(q/ctnOf(s,k)),p,t:q*p,ix:PHI.get(String(k))}});
+  const T=coTotals(c,s),cm=coCom(c,T);await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+  const sh={};await Promise.all([...new Set(R.filter(r=>r.ix!=null).map(r=>r.ix/100|0))].map(async n=>{sh[n]=await loadImg(`s/l${n}.webp`).catch(()=>null)}));
+  const W=1240,H=1754,M=70,RH=150,FF=getComputedStyle(document.body).fontFamily||'sans-serif',INK='#10203a',MUTE='#56657d',BLUE='#0b57c7',LINE='#dde5f0';
+  const X={item:M+150,desc:M+262,pcs:830,ctn:935,price:1052,tot:W-M},pages=[];let g,y;
+  const font=(px,w)=>{g.font=`${w||400} ${px}px ${FF}`},txt=(t,x,yy,al,col)=>{g.textAlign=al||'left';g.fillStyle=col||INK;g.fillText(t,x,yy)};
+  const wrap=(t,w,max)=>{const out=[];let l='';for(const word of String(t).split(/\s+/)){const n=l?l+' '+word:word;if(g.measureText(n).width>w&&l){out.push(l);l=word}else l=n}if(l)out.push(l);if(out.length>max){out.length=max;let e=out[max-1];while(e&&g.measureText(e+'…').width>w)e=e.slice(0,-1);out[max-1]=e+'…'}return out};
+  const head=()=>{font(15,700);g.fillStyle='#f2f6fc';g.fillRect(M,y,W-2*M,40);const yy=y+26;txt('ITEM #',X.item,yy,'left',MUTE);txt('DESCRIPTION',X.desc,yy,'left',MUTE);txt('PCS',X.pcs,yy,'right',MUTE);txt('CARTONS',X.ctn,yy,'right',MUTE);txt('PRICE PER PC',X.price,yy,'right',MUTE);txt('TOTAL',X.tot,yy,'right',MUTE);y+=40};
+  const page=()=>{const cv=document.createElement('canvas');cv.width=W;cv.height=H;g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,W,H);g.textBaseline='alphabetic';pages.push(cv);
+    if(pages.length===1){font(44,800);txt('Home Toys',M,112,'left',BLUE);font(20);txt(`Intex order · ${s.name}`,M,146,'left',MUTE);font(28,700);txt(c.name||'',W-M,108,'right');font(20);txt(new Date().toLocaleDateString(undefined,{day:'numeric',month:'long',year:'numeric'}),W-M,146,'right',MUTE);g.fillStyle=BLUE;g.fillRect(M,166,W-2*M,4);y=186}else y=M;head()};
+  page();for(const r of R){if(y+RH>H-110)page();const im=r.ix!=null&&sh[r.ix/100|0],j=r.ix%100,py=y+12,ps=RH-24;
+    if(im){g.save();g.beginPath();g.roundRect?g.roundRect(M,py,ps,ps,10):g.rect(M,py,ps,ps);g.clip();g.drawImage(im,(j%10)*300,(j/10|0)*300,300,300,M,py,ps,ps);g.restore()}
+    else{g.strokeStyle='#c9d4e5';g.setLineDash([6,5]);g.strokeRect(M+.5,py+.5,ps-1,ps-1);g.setLineDash([]);font(14);txt('Photo',M+ps/2,py+ps/2-4,'center','#8a97ab');txt('on request',M+ps/2,py+ps/2+16,'center','#8a97ab')}
+    const mid=y+RH/2;font(25,700);txt(r.k,X.item,mid+9);font(19,600);const L=wrap(r.name,X.pcs-70-X.desc,3),top=mid-(L.length*25+(r.meta?24:0))/2+19;L.forEach((l,i)=>txt(l,X.desc,top+i*25));
+    if(r.meta){font(16);txt(wrap(r.meta,X.pcs-70-X.desc,1)[0],X.desc,top+L.length*25+2,'left',MUTE)}
+    font(21);txt(fn(r.q),X.pcs,mid+7,'right');txt(fn(r.n),X.ctn,mid+7,'right');txt(money(r.p),X.price,mid+7,'right');font(21,700);txt(money(r.t),X.tot,mid+7,'right');
+    y+=RH;g.fillStyle=LINE;g.fillRect(M,y-1,W-2*M,1)}
+  const foot=cm>0?[['Order total',money(T.val)],['Home Toys commission'+(c.comT==='amt'?'':` ${fn(+c.com)}%`),money(cm)],['Total',money(T.val+cm)]]:[['Total',money(T.val)]];
+  if(y+foot.length*46+70>H-110)page();g.fillStyle=BLUE;g.fillRect(M,y+2,W-2*M,4);y+=50;
+  foot.forEach((r,i)=>{const big=i===foot.length-1;font(big?27:21,big?700:400);txt(r[0],M,y);if(big){txt(fn(T.pcs),X.pcs,y,'right');txt(fn(T.ctn),X.ctn,y,'right')}txt(r[1],X.tot,y,'right');y+=46});
+  font(15);txt('Photos are for illustration; colours and packaging may differ slightly from the delivered product.',M,y+16,'left',MUTE);
+  pages.forEach((cv,i)=>{g=cv.getContext('2d');font(15);txt(`Page ${i+1} of ${pages.length}`,W-M,H-50,'right',MUTE)});
+  const doc=new window.jspdf.jsPDF({unit:'pt',format:'a4',compress:true});pages.forEach((cv,i)=>{if(i)doc.addPage();doc.addImage(cv.toDataURL('image/jpeg',.92),'JPEG',0,0,595.28,841.89)});return{blob:doc.output('blob'),pages:pages.length,lines:R.length}}
+$('#cPdf').addEventListener('click',async e=>{const c=co(ui.co),s=coSeason(c),b=e.currentTarget;if(!c||!dl)return;if(!Object.values(c.lines||{}).some(q=>q>0))return toast('This order has no lines yet.');
+  b.disabled=true;const old=b.textContent;b.textContent='Making PDF…';
+  try{const P=await coPdf(c,s);await dl.save({filename:`customer-order-${(c.name||'order').replace(/[^\p{L}\p{N}-]+/gu,'-').replace(/^-|-$/g,'').toLowerCase()||'order'}.pdf`,data:P.blob});toast(`PDF saved: ${P.lines} items on ${P.pages} page${P.pages>1?'s':''}.`)}
+  catch(e){if(e?.code!=='declined')toast(e?.code?'Download is not available here — open the page in a browser to save the PDF.':'Could not make the PDF. Check your connection and try again.')}
+  finally{b.disabled=false;b.textContent=old}});
 
 /* ---------- seasons ---------- */
 function renderSeasons(){const L=sorted();
@@ -1277,7 +1309,7 @@ async function start(){route();
   db=await claude.use('db').catch(()=>null);
   if(!db){dbState='none';clearTimeout(tm);note('The database is not available in this view. Open the page on claude.ai while signed in to save orders.');pill();return}
   const user=await claude.use('user').catch(()=>null);const cw=user?await user.can('data.write').catch(()=>null):null;if(cw===false){canWrite=false;document.body.classList.add('ro')}if(cw!=null)canWriteKnown=true;
-  claude.use('downloads').then(d=>{dl=d;$('#csvO').hidden=!d;$('#cCsv').hidden=!d}).catch(()=>{});
+  claude.use('downloads').then(d=>{dl=d;$('#csvO').hidden=!d;$('#cCsv').hidden=!d;$('#cPdf').hidden=!d}).catch(()=>{});
   const ok=snap=>{if(!snap.metadata.fromCache&&!got){got=true;clearTimeout(tm);note('')}};
   const die=e=>{clearTimeout(tm);note(e?.code==='revoked'?'This page lost its connection to the database. Reload to reconnect.':'The database stopped answering. Reload the page to try again.')};
   const re=()=>{clearTimeout(re.t);re.t=setTimeout(render,30)};
