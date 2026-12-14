@@ -109,9 +109,16 @@ class Sox_SEO_Rank {
 			$entry = isset( $history[ $keyword ] ) ? $history[ $keyword ] : array( 'days' => array() );
 			foreach ( $rows as $row ) {
 				$date = isset( $row['keys'][0] ) ? (string) $row['keys'][0] : '';
-				if ( $date ) {
-					$entry['days'][ $date ] = array( round( (float) $row['position'], 1 ), (int) $row['impressions'], (int) $row['clicks'] );
+				if ( ! $date ) {
+					continue;
 				}
+				// Some clients return every day of the range, with zeros on
+				// days the site was not shown: those days have no position.
+				if ( (int) $row['impressions'] < 1 || (float) $row['position'] < 1 ) {
+					unset( $entry['days'][ $date ] );
+					continue;
+				}
+				$entry['days'][ $date ] = array( round( (float) $row['position'], 1 ), (int) $row['impressions'], (int) $row['clicks'] );
 			}
 			ksort( $entry['days'] );
 			$entry['days'] = array_slice( $entry['days'], -self::DAYS, null, true );
@@ -154,9 +161,9 @@ class Sox_SEO_Rank {
 		$impr     = 0;
 		$clicks   = 0;
 		foreach ( $days as $date => $row ) {
-			if ( $date >= $first && $date <= $last ) {
-				$weighted += $row[0] * max( 1, $row[1] );
-				$impr     += max( 1, $row[1] );
+			if ( $date >= $first && $date <= $last && $row[1] > 0 && $row[0] >= 1 ) {
+				$weighted += $row[0] * $row[1];
+				$impr     += $row[1];
 				$clicks   += $row[2];
 			}
 		}
@@ -194,7 +201,12 @@ class Sox_SEO_Rank {
 	 * @return string SVG.
 	 */
 	private static function sparkline( array $days ) {
-		$days = array_slice( $days, -30, null, true );
+		$days = array_filter(
+			array_slice( $days, -30, null, true ),
+			static function ( $row ) {
+				return $row[1] > 0 && $row[0] >= 1;
+			}
+		);
 		if ( count( $days ) < 2 ) {
 			return '';
 		}
