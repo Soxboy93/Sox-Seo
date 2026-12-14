@@ -64,6 +64,10 @@ class Sox_SEO_Extras {
 			status_header( 200 );
 			header( 'Content-Type: text/plain; charset=utf-8' );
 			header( 'Cache-Control: public, max-age=3600' );
+			// LiteSpeed Cache decides the final caching headers itself.
+			do_action( 'litespeed_control_set_cacheable', 'llms.txt' );
+			do_action( 'litespeed_control_force_public', 'llms.txt' );
+			do_action( 'litespeed_control_set_ttl', 3600, 'llms.txt' );
 			header( 'X-Robots-Tag: noindex' );
 			echo $body; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 			exit;
