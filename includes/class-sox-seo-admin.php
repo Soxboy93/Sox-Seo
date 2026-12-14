@@ -583,7 +583,7 @@ class Sox_SEO_Admin {
 									<input type="text" class="small-text" name="<?php echo esc_attr( $option ); ?>[shipping_rate]" value="<?php echo esc_attr( (string) Sox_SEO_Options::get( 'shipping_rate' ) ); ?>" />
 									<?php echo esc_html( get_woocommerce_currency() ); ?>,
 								</label>
-								<label><?php esc_html_e( 'free for products priced at or above', 'sox-seo' ); ?>
+								<label><?php esc_html_e( 'free for products priced above', 'sox-seo' ); ?>
 									<input type="text" class="small-text" name="<?php echo esc_attr( $option ); ?>[shipping_free_over]" value="<?php echo esc_attr( (string) Sox_SEO_Options::get( 'shipping_free_over' ) ); ?>" />
 								</label>
 							</p>

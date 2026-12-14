@@ -178,7 +178,8 @@ class Sox_SEO_WooCommerce {
 			if ( ! empty( $o['shipping_enabled'] ) && $country && '' !== $o['shipping_rate'] ) {
 				$price = isset( $offer['price'] ) ? (float) $offer['price'] : null;
 				$rate  = (float) $o['shipping_rate'];
-				if ( '' !== $o['shipping_free_over'] && null !== $price && $price >= (float) $o['shipping_free_over'] ) {
+				// "Free on orders above 25": a product priced exactly 25 still pays.
+				if ( '' !== $o['shipping_free_over'] && null !== $price && $price > (float) $o['shipping_free_over'] ) {
 					$rate = 0.0;
 				}
 				$offer['shippingDetails'] = array(
