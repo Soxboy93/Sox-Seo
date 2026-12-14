@@ -102,6 +102,7 @@ class Sox_SEO_Options {
 			// Maintenance.
 			'auto_link_audit'       => 0,
 			'psi_key'               => '',
+			'youtube_key'           => '',
 			// Local business schema.
 			'local_enabled'         => 0,
 			'local_type'            => 'LocalBusiness',
@@ -210,7 +211,7 @@ class Sox_SEO_Options {
 			$out[ $key ] = empty( $input[ $key ] ) ? 0 : 1;
 		}
 
-		$texts = array( 'language', 'separator', 'title_single', 'title_term', 'home_title', 'org_name', 'default_brand', 'gsc_property', 'local_type', 'local_street', 'local_city', 'local_region', 'local_postcode', 'local_country', 'local_phone', 'local_lat', 'local_lng', 'local_price_range', 'shipping_country', 'psi_key' );
+		$texts = array( 'language', 'separator', 'title_single', 'title_term', 'home_title', 'org_name', 'default_brand', 'gsc_property', 'local_type', 'local_street', 'local_city', 'local_region', 'local_postcode', 'local_country', 'local_phone', 'local_lat', 'local_lng', 'local_price_range', 'shipping_country', 'psi_key', 'youtube_key' );
 		foreach ( $texts as $key ) {
 			$out[ $key ] = isset( $input[ $key ] ) ? sanitize_text_field( wp_unslash( $input[ $key ] ) ) : $defaults[ $key ];
 		}

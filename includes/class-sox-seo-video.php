@@ -111,24 +111,79 @@ class Sox_SEO_Video {
 	public static function fetch_missing() {
 		global $wpdb;
 		$info   = self::info();
+		$key    = trim( (string) Sox_SEO_Options::get( 'youtube_key' ) );
 		$wanted = array();
 		foreach ( $wpdb->get_col( $wpdb->prepare( "SELECT meta_value FROM {$wpdb->postmeta} WHERE meta_key = %s", self::META ) ) as $raw ) { // phpcs:ignore WordPress.DB
 			foreach ( (array) maybe_unserialize( $raw ) as $id ) {
-				if ( is_string( $id ) && ! isset( $info[ $id ] ) ) {
+				// Look again at videos whose upload date is still unknown
+				// once a YouTube key is set, or after a week.
+				$stale = isset( $info[ $id ] ) && '' === $info[ $id ]['uploaded'] && ( $key ? empty( $info[ $id ]['by_api'] ) : $info[ $id ]['checked'] < time() - WEEK_IN_SECONDS );
+				if ( is_string( $id ) && ( ! isset( $info[ $id ] ) || $stale ) ) {
 					$wanted[ $id ] = true;
 				}
 			}
 		}
-		$done = 0;
-		foreach ( array_keys( $wanted ) as $id ) {
-			if ( $done >= 20 ) {
-				wp_schedule_single_event( time() + 60, self::FETCH );
-				break;
-			}
-			$info[ $id ] = self::lookup( $id );
-			$done++;
+		$ids = array_slice( array_keys( $wanted ), 0, 50 );
+		if ( count( $wanted ) > 50 ) {
+			wp_schedule_single_event( time() + 60, self::FETCH );
+		}
+		$found = $key ? self::lookup_api( $ids, $key ) : array();
+		foreach ( $ids as $id ) {
+			$info[ $id ] = isset( $found[ $id ] ) ? $found[ $id ] : self::lookup( $id );
 		}
 		update_option( self::CACHE, $info, false );
+	}
+
+	/**
+	 * Details of up to 50 videos from the YouTube Data API, in one request.
+	 *
+	 * @param string[] $ids Video IDs.
+	 * @param string   $key Google API key with the YouTube Data API enabled.
+	 * @return array<string,array>
+	 */
+	private static function lookup_api( array $ids, $key ) {
+		if ( ! $ids ) {
+			return array();
+		}
+		$response = wp_remote_get(
+			add_query_arg(
+				array(
+					'part' => 'snippet,contentDetails',
+					'id'   => implode( ',', $ids ),
+					'key'  => $key,
+				),
+				'https://www.googleapis.com/youtube/v3/videos'
+			),
+			array( 'timeout' => 15 )
+		);
+		$data = is_wp_error( $response ) ? null : json_decode( wp_remote_retrieve_body( $response ), true );
+		$out  = array();
+		foreach ( isset( $data['items'] ) ? (array) $data['items'] : array() as $item ) {
+			$snippet = isset( $item['snippet'] ) ? $item['snippet'] : array();
+			$thumbs  = isset( $snippet['thumbnails'] ) ? $snippet['thumbnails'] : array();
+			$thumb   = isset( $thumbs['high']['url'] ) ? $thumbs['high']['url'] : 'https://i.ytimg.com/vi/' . $item['id'] . '/hqdefault.jpg';
+			$out[ $item['id'] ] = array(
+				'name'        => self::text( isset( $snippet['title'] ) ? $snippet['title'] : '' ),
+				'description' => self::text( isset( $snippet['description'] ) ? mb_substr( $snippet['description'], 0, 500 ) : '' ),
+				'thumbnail'   => $thumb,
+				'uploaded'    => isset( $snippet['publishedAt'] ) ? (string) $snippet['publishedAt'] : '',
+				'duration'    => isset( $item['contentDetails']['duration'] ) ? (string) $item['contentDetails']['duration'] : '',
+				'checked'     => time(),
+				'by_api'      => 1,
+			);
+		}
+		return $out;
+	}
+
+	/**
+	 * Text safe to store in any database: emoji, which older MySQL tables
+	 * cannot hold, are written as HTML entities.
+	 *
+	 * @param string $text Text.
+	 * @return string
+	 */
+	private static function text( $text ) {
+		return wp_encode_emoji( trim( (string) $text ) );
 	}
 
 	/**
@@ -149,7 +204,7 @@ class Sox_SEO_Video {
 		$embed = wp_remote_get( 'https://www.youtube.com/oembed?format=json&url=' . rawurlencode( 'https://www.youtube.com/watch?v=' . $id ), array( 'timeout' => 10 ) );
 		$data  = is_wp_error( $embed ) ? null : json_decode( wp_remote_retrieve_body( $embed ), true );
 		if ( is_array( $data ) && ! empty( $data['title'] ) ) {
-			$out['name'] = (string) $data['title'];
+			$out['name'] = self::text( $data['title'] );
 			if ( ! empty( $data['thumbnail_url'] ) ) {
 				$out['thumbnail'] = (string) $data['thumbnail_url'];
 			}
@@ -172,10 +227,10 @@ class Sox_SEO_Video {
 			$out['duration'] = $m[1];
 		}
 		if ( preg_match( '#<meta name="description" content="([^"]*)"#', $html, $m ) ) {
-			$out['description'] = html_entity_decode( $m[1], ENT_QUOTES, 'UTF-8' );
+			$out['description'] = self::text( html_entity_decode( $m[1], ENT_QUOTES, 'UTF-8' ) );
 		}
 		if ( '' === $out['name'] && preg_match( '#<meta name="title" content="([^"]*)"#', $html, $m ) ) {
-			$out['name'] = html_entity_decode( $m[1], ENT_QUOTES, 'UTF-8' );
+			$out['name'] = self::text( html_entity_decode( $m[1], ENT_QUOTES, 'UTF-8' ) );
 		}
 		return $out;
 	}
@@ -210,8 +265,8 @@ class Sox_SEO_Video {
 			$node  = array(
 				'@type'        => 'VideoObject',
 				'@id'          => get_permalink( $post ) . '#video-' . $id,
-				'name'         => $video['name'],
-				'description'  => '' !== $video['description'] ? mb_substr( $video['description'], 0, 300 ) : $video['name'],
+				'name'         => html_entity_decode( $video['name'], ENT_QUOTES, 'UTF-8' ),
+				'description'  => html_entity_decode( '' !== $video['description'] ? mb_substr( $video['description'], 0, 300 ) : $video['name'], ENT_QUOTES, 'UTF-8' ),
 				'thumbnailUrl' => $video['thumbnail'],
 				'uploadDate'   => $video['uploaded'],
 				'embedUrl'     => 'https://www.youtube.com/embed/' . $id,

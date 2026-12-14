@@ -602,7 +602,11 @@ class Sox_SEO_Admin {
 					<tr>
 						<th scope="row"><?php esc_html_e( 'PageSpeed API key', 'sox-seo' ); ?></th>
 						<td><?php self::text( 'psi_key', __( 'Optional. The speed report works without one; add a Google PageSpeed Insights key only if tests are refused for quota.', 'sox-seo' ) ); ?></td>
-					</tr>
+						</tr>
+						<tr>
+							<th scope="row"><?php esc_html_e( 'YouTube API key', 'sox-seo' ); ?></th>
+							<td><?php self::text( 'youtube_key', __( 'For video markup. Google only shows a video result when it knows the video\'s upload date, and YouTube gives that reliably only through its Data API. Create a Google API key with the "YouTube Data API v3" enabled (free) and paste it here.', 'sox-seo' ) ); ?></td>
+						</tr>
 					<tr>
 						<th scope="row"><?php esc_html_e( 'Redirects', 'sox-seo' ); ?></th>
 						<td>
