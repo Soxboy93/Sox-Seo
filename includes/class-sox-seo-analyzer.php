@@ -10,6 +10,71 @@ defined( 'ABSPATH' ) || exit;
 class Sox_SEO_Analyzer {
 
 	/**
+	 * Post meta holding the last result, so lists and the dashboard do not
+	 * score every page again on each visit.
+	 */
+	const CACHE_KEY = '_sox_seo_analysis';
+
+	public static function init() {
+		add_action( 'save_post', array( __CLASS__, 'forget' ), 99 );
+		foreach ( array( 'added_post_meta', 'updated_post_meta', 'deleted_post_meta' ) as $hook ) {
+			add_action( $hook, array( __CLASS__, 'on_meta_change' ), 10, 3 );
+		}
+	}
+
+	/**
+	 * @param int $post_id Post ID.
+	 */
+	public static function forget( $post_id ) {
+		delete_post_meta( (int) $post_id, self::CACHE_KEY );
+	}
+
+	/**
+	 * A saved score is out of date once the page's SEO fields, builder
+	 * content or featured image change.
+	 *
+	 * @param int|int[] $meta_id   Meta ID(s).
+	 * @param int       $object_id Post ID.
+	 * @param string    $meta_key  Meta key.
+	 */
+	public static function on_meta_change( $meta_id, $object_id, $meta_key ) {
+		if ( self::CACHE_KEY === $meta_key ) {
+			return;
+		}
+		if ( 0 === strpos( (string) $meta_key, '_sox_seo_' ) || in_array( $meta_key, array( '_elementor_data', '_thumbnail_id', 'rank_math_focus_keyword', 'rank_math_title', 'rank_math_description', '_yoast_wpseo_focuskw', '_yoast_wpseo_title', '_yoast_wpseo_metadesc' ), true ) ) {
+			self::forget( $object_id );
+		}
+	}
+
+	/**
+	 * Score and open issues of a post, from the saved result when it is
+	 * still current.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return array{score:int,issues:string[]}
+	 */
+	public static function cached( $post_id ) {
+		$saved = get_post_meta( (int) $post_id, self::CACHE_KEY, true );
+		if ( is_array( $saved ) && isset( $saved['v'], $saved['score'] ) && SOX_SEO_VERSION === $saved['v'] ) {
+			return $saved;
+		}
+		$analysis = self::analyze( $post_id );
+		$issues   = array();
+		foreach ( $analysis['checks'] as $check ) {
+			if ( 'good' !== $check['status'] ) {
+				$issues[] = $check['label'];
+			}
+		}
+		$saved = array(
+			'v'      => SOX_SEO_VERSION,
+			'score'  => (int) $analysis['score'],
+			'issues' => $issues,
+		);
+		update_post_meta( (int) $post_id, self::CACHE_KEY, $saved );
+		return $saved;
+	}
+
+	/**
 	 * Score a post against the standard on-page checks.
 	 *
 	 * @param int        $post_id   Post ID.

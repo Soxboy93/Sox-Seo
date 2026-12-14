@@ -33,7 +33,11 @@ class Sox_SEO_Options {
 		return array(
 			// AI.
 			'model'                 => 'claude-opus-5-5',
+			// Photo descriptions are one plain sentence: the smallest model
+			// writes them well at about 1/40 of the cost.
+			'model_alt'             => 'claude-haiku-5-5',
 			'effort'                => 'medium',
+			'site_facts'            => '',
 			'language'              => '',
 			'brand_voice'           => '',
 			'overwrite_existing'    => 0,
@@ -65,6 +69,10 @@ class Sox_SEO_Options {
 			// Redirects.
 			'redirects_enabled'     => 1,
 			'log_404'               => 1,
+			'auto_redirects'        => 1,
+			// Search Console monitoring.
+			'index_monitor'         => 1,
+			'rank_keywords'         => '',
 			// Images.
 			'webp'                  => 0,
 			'image_quality'         => 82,
@@ -84,6 +92,7 @@ class Sox_SEO_Options {
 			'returns_enabled'       => 0,
 			'return_days'           => 14,
 			'return_fees'           => 'customer',
+			'return_refund'         => 'refund',
 			'shipping_enabled'      => 0,
 			'shipping_rate'         => '',
 			'shipping_free_over'    => '',
@@ -123,7 +132,15 @@ class Sox_SEO_Options {
 	 */
 	public static function all() {
 		$saved = get_option( self::OPTION, array() );
-		return array_merge( self::defaults(), is_array( $saved ) ? $saved : array() );
+		$saved = is_array( $saved ) ? $saved : array();
+		// Read many times per request: merge with the defaults only when the
+		// saved settings change.
+		static $memo = null, $memo_of = null;
+		if ( null === $memo || $memo_of !== $saved ) {
+			$memo    = array_merge( self::defaults(), $saved );
+			$memo_of = $saved;
+		}
+		return $memo;
 	}
 
 	/**
@@ -186,6 +203,8 @@ class Sox_SEO_Options {
 			'returns_enabled',
 			'shipping_enabled',
 			'auto_link_audit',
+			'auto_redirects',
+			'index_monitor',
 		);
 		foreach ( $checkboxes as $key ) {
 			$out[ $key ] = empty( $input[ $key ] ) ? 0 : 1;
@@ -201,7 +220,7 @@ class Sox_SEO_Options {
 			}
 		}
 
-		foreach ( array( 'brand_voice', 'home_description', 'org_social', 'local_hours' ) as $key ) {
+		foreach ( array( 'brand_voice', 'home_description', 'org_social', 'local_hours', 'site_facts', 'rank_keywords' ) as $key ) {
 			$out[ $key ] = isset( $input[ $key ] ) ? sanitize_textarea_field( wp_unslash( $input[ $key ] ) ) : '';
 		}
 		foreach ( array( 'default_og_image', 'org_logo' ) as $key ) {
@@ -211,6 +230,9 @@ class Sox_SEO_Options {
 		$model        = isset( $input['model'] ) ? sanitize_text_field( wp_unslash( $input['model'] ) ) : '';
 		$out['model'] = array_key_exists( $model, self::models() ) ? $model : $defaults['model'];
 
+		$model_alt        = isset( $input['model_alt'] ) ? sanitize_text_field( wp_unslash( $input['model_alt'] ) ) : '';
+		$out['model_alt'] = array_key_exists( $model_alt, self::models() ) ? $model_alt : $defaults['model_alt'];
+
 		$effort        = isset( $input['effort'] ) ? sanitize_key( $input['effort'] ) : '';
 		$out['effort'] = in_array( $effort, array( 'low', 'medium', 'high' ), true ) ? $effort : $defaults['effort'];
 
@@ -219,6 +241,7 @@ class Sox_SEO_Options {
 
 		$out['return_days']       = isset( $input['return_days'] ) ? min( 365, absint( $input['return_days'] ) ) : $defaults['return_days'];
 		$out['return_fees']       = ( isset( $input['return_fees'] ) && 'free' === $input['return_fees'] ) ? 'free' : 'customer';
+		$out['return_refund']     = ( isset( $input['return_refund'] ) && 'exchange' === $input['return_refund'] ) ? 'exchange' : 'refund';
 		$out['shipping_days_min'] = isset( $input['shipping_days_min'] ) ? min( 60, absint( $input['shipping_days_min'] ) ) : $defaults['shipping_days_min'];
 		$out['shipping_days_max'] = isset( $input['shipping_days_max'] ) ? max( $out['shipping_days_min'], min( 90, absint( $input['shipping_days_max'] ) ) ) : $defaults['shipping_days_max'];
 		foreach ( array( 'shipping_rate', 'shipping_free_over' ) as $key ) {

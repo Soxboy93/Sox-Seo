@@ -27,8 +27,14 @@ class Sox_SEO_Links {
 		$ids   = array();
 
 		$tax_query = array( 'relation' => 'OR' );
-		foreach ( get_object_taxonomies( $post->post_type ) as $taxonomy ) {
-			$terms = wp_get_post_terms( $post->ID, $taxonomy, array( 'fields' => 'ids' ) );
+		// Only taxonomies visitors browse. Internal ones such as product
+		// type or visibility match almost every product.
+		foreach ( get_object_taxonomies( $post->post_type, 'objects' ) as $taxonomy ) {
+			if ( ! $taxonomy->public || ! $taxonomy->publicly_queryable ) {
+				continue;
+			}
+			$taxonomy = $taxonomy->name;
+			$terms    = wp_get_post_terms( $post->ID, $taxonomy, array( 'fields' => 'ids' ) );
 			if ( ! is_wp_error( $terms ) && $terms ) {
 				$tax_query[] = array(
 					'taxonomy' => $taxonomy,
@@ -72,6 +78,7 @@ class Sox_SEO_Links {
 
 		// Cart, checkout and account pages are never worth linking to.
 		$skip = Sox_SEO_Meta::utility_page_ids();
+		_prime_post_caches( array_map( 'intval', $ids ), false, true );
 
 		$out = array();
 		foreach ( $ids as $id ) {

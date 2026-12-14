@@ -85,6 +85,9 @@ class Sox_SEO_Lang_Sitemap extends WP_Sitemaps_Provider {
 		}
 		$front = (int) get_option( 'page_on_front' );
 		$query = new WP_Query( $this->query_args( $page_num ) );
+		// Load the posts in one query; get_permalink() would otherwise
+		// fetch each one separately.
+		_prime_post_caches( array_map( 'intval', $query->posts ), true, false );
 		foreach ( $query->posts as $id ) {
 			if ( (int) $id === $front ) {
 				continue;

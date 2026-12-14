@@ -23,14 +23,16 @@ class Sox_SEO_GSC {
 	 * @return array|null Decoded service-account key.
 	 */
 	public static function credentials() {
+		static $memo = false;
 		$raw = get_option( self::KEY_OPTION, '' );
-		if ( ! $raw ) {
-			return null;
+		if ( false !== $memo && $memo[0] === $raw ) {
+			return $memo[1];
 		}
-		$key = json_decode( $raw, true );
+		$key = $raw ? json_decode( $raw, true ) : null;
 		if ( ! is_array( $key ) || empty( $key['client_email'] ) || empty( $key['private_key'] ) ) {
-			return null;
+			$key = null;
 		}
+		$memo = array( $raw, $key );
 		return $key;
 	}
 
@@ -246,9 +248,12 @@ class Sox_SEO_GSC {
 	 * @return array|WP_Error Rows.
 	 */
 	public static function query( array $body, $fresh = false ) {
+		// The last 28 days of data, unless the caller asks for other dates.
 		// Search Console data lags by two to three days.
-		$body['startDate'] = gmdate( 'Y-m-d', time() - 31 * DAY_IN_SECONDS );
-		$body['endDate']   = gmdate( 'Y-m-d', time() - 3 * DAY_IN_SECONDS );
+		if ( empty( $body['startDate'] ) ) {
+			$body['startDate'] = gmdate( 'Y-m-d', time() - 31 * DAY_IN_SECONDS );
+			$body['endDate']   = gmdate( 'Y-m-d', time() - 3 * DAY_IN_SECONDS );
+		}
 
 		$cache_key = 'sox_seo_gsc_' . md5( self::property() . wp_json_encode( $body ) );
 		$cached    = $fresh ? false : get_transient( $cache_key );
@@ -299,6 +304,95 @@ class Sox_SEO_GSC {
 	}
 
 	/**
+	 * Ask Google whether it has indexed a page, and why not if it has not
+	 * (Search Console's URL Inspection).
+	 *
+	 * @param string $url Page URL.
+	 * @return array|WP_Error {state, verdict, crawled, canonical, user_canonical, robots, fetch}
+	 */
+	public static function inspect( $url ) {
+		$body = array(
+			'inspectionUrl' => $url,
+			'siteUrl'       => self::property(),
+		);
+		if ( 'sitekit' === self::source() ) {
+			try {
+				$auth = self::site_kit_auth( (int) get_option( 'sox_seo_sitekit_user' ) );
+				if ( ! $auth || ! $auth->is_authenticated() ) {
+					return new WP_Error( 'sox_seo_gsc', __( 'Site Kit\'s Google login has expired. Open Site Kit and sign in again.', 'sox-seo' ) );
+				}
+				$base    = '\\Google\\Site_Kit_Dependencies\\Google\\Service\\SearchConsole';
+				$request = $base . '\\InspectUrlIndexRequest';
+				$service = new $base( $auth->get_oauth_client()->get_client() );
+				$result  = $service->urlInspection_index->inspect( new $request( $body ) )->getInspectionResult()->getIndexStatusResult();
+				return self::index_result(
+					array(
+						'coverageState'   => $result->getCoverageState(),
+						'verdict'         => $result->getVerdict(),
+						'lastCrawlTime'   => $result->getLastCrawlTime(),
+						'googleCanonical' => $result->getGoogleCanonical(),
+						'userCanonical'   => $result->getUserCanonical(),
+						'robotsTxtState'  => $result->getRobotsTxtState(),
+						'pageFetchState'  => $result->getPageFetchState(),
+						'indexingState'   => $result->getIndexingState(),
+					)
+				);
+			} catch ( \Throwable $e ) {
+				$message = $e->getMessage();
+				$decoded = json_decode( $message, true );
+				if ( isset( $decoded['error']['message'] ) ) {
+					$message = $decoded['error']['message'];
+				}
+				return new WP_Error( 'sox_seo_gsc', mb_substr( wp_strip_all_tags( (string) $message ), 0, 300 ) );
+			}
+		}
+
+		$token = self::token();
+		if ( is_wp_error( $token ) ) {
+			return $token;
+		}
+		$response = wp_remote_post(
+			'https://searchconsole.googleapis.com/v1/urlInspection/index:inspect',
+			array(
+				'timeout' => 30,
+				'headers' => array(
+					'authorization' => 'Bearer ' . $token,
+					'content-type'  => 'application/json',
+				),
+				'body'    => wp_json_encode( $body ),
+			)
+		);
+		if ( is_wp_error( $response ) ) {
+			return new WP_Error( 'sox_seo_gsc', $response->get_error_message() );
+		}
+		$data = json_decode( wp_remote_retrieve_body( $response ), true );
+		if ( 200 !== (int) wp_remote_retrieve_response_code( $response ) || empty( $data['inspectionResult']['indexStatusResult'] ) ) {
+			return new WP_Error( 'sox_seo_gsc', isset( $data['error']['message'] ) ? $data['error']['message'] : __( 'Unexpected response from Google.', 'sox-seo' ) );
+		}
+		return self::index_result( $data['inspectionResult']['indexStatusResult'] );
+	}
+
+	/**
+	 * @param array $raw indexStatusResult fields.
+	 * @return array
+	 */
+	private static function index_result( array $raw ) {
+		$get = static function ( $key ) use ( $raw ) {
+			return isset( $raw[ $key ] ) ? (string) $raw[ $key ] : '';
+		};
+		return array(
+			'state'          => $get( 'coverageState' ),
+			'verdict'        => $get( 'verdict' ),
+			'crawled'        => $get( 'lastCrawlTime' ),
+			'canonical'      => $get( 'googleCanonical' ),
+			'user_canonical' => $get( 'userCanonical' ),
+			'robots'         => $get( 'robotsTxtState' ),
+			'fetch'          => $get( 'pageFetchState' ),
+			'indexing'       => $get( 'indexingState' ),
+		);
+	}
+
+	/**
 	 * Search queries a page was shown for in the last 28 days.
 	 *
 	 * @param string $url   Page URL.
@@ -306,6 +400,38 @@ class Sox_SEO_GSC {
 	 * @return array|WP_Error Rows of {query, clicks, impressions, ctr, position}.
 	 */
 	public static function page_queries( $url, $limit = 20 ) {
+		// One request for every page's searches, kept for half a day, instead
+		// of one request per page: bulk runs and batches stay fast.
+		$all = get_transient( 'sox_seo_gsc_page_queries' );
+		if ( ! is_array( $all ) ) {
+			$rows = self::query(
+				array(
+					'dimensions' => array( 'page', 'query' ),
+					'rowLimit'   => 5000,
+				)
+			);
+			if ( ! is_wp_error( $rows ) ) {
+				$all = array();
+				foreach ( $rows as $row ) {
+					$page = isset( $row['keys'][0] ) ? (string) $row['keys'][0] : '';
+					if ( '' === $page || ( isset( $all[ $page ] ) && count( $all[ $page ] ) >= 20 ) ) {
+						continue;
+					}
+					$all[ $page ][] = array(
+						'keys'        => array( isset( $row['keys'][1] ) ? (string) $row['keys'][1] : '' ),
+						'clicks'      => isset( $row['clicks'] ) ? $row['clicks'] : 0,
+						'impressions' => isset( $row['impressions'] ) ? $row['impressions'] : 0,
+						'ctr'         => isset( $row['ctr'] ) ? $row['ctr'] : 0,
+						'position'    => isset( $row['position'] ) ? $row['position'] : 0,
+					);
+				}
+				set_transient( 'sox_seo_gsc_page_queries', $all, 12 * HOUR_IN_SECONDS );
+			}
+		}
+		if ( is_array( $all ) ) {
+			return self::shape( array_slice( isset( $all[ $url ] ) ? $all[ $url ] : array(), 0, $limit ), 'query' );
+		}
+
 		$rows = self::query(
 			array(
 				'dimensions'            => array( 'query' ),
@@ -398,6 +524,73 @@ class Sox_SEO_GSC {
 			}
 		}
 		return $out;
+	}
+
+	/**
+	 * Pages getting fewer clicks or impressions than in the 28 days before:
+	 * the ones whose content most likely needs a refresh.
+	 *
+	 * @return array|WP_Error Rows of {page, clicks, impressions, position, before_clicks, before_impressions, post_id, reason}.
+	 */
+	public static function losing_pages() {
+		$end    = time() - 3 * DAY_IN_SECONDS;
+		$recent = self::query(
+			array(
+				'startDate'  => gmdate( 'Y-m-d', $end - 28 * DAY_IN_SECONDS ),
+				'endDate'    => gmdate( 'Y-m-d', $end ),
+				'dimensions' => array( 'page' ),
+				'rowLimit'   => 500,
+			)
+		);
+		$older  = self::query(
+			array(
+				'startDate'  => gmdate( 'Y-m-d', $end - 56 * DAY_IN_SECONDS ),
+				'endDate'    => gmdate( 'Y-m-d', $end - 29 * DAY_IN_SECONDS ),
+				'dimensions' => array( 'page' ),
+				'rowLimit'   => 500,
+			)
+		);
+		if ( is_wp_error( $recent ) ) {
+			return $recent;
+		}
+		if ( is_wp_error( $older ) ) {
+			return $older;
+		}
+		$now = array();
+		foreach ( self::shape( $recent, 'page' ) as $row ) {
+			$now[ $row['page'] ] = $row;
+		}
+		$out = array();
+		foreach ( self::shape( $older, 'page' ) as $was ) {
+			$row = isset( $now[ $was['page'] ] ) ? $now[ $was['page'] ] : array(
+				'page'        => $was['page'],
+				'clicks'      => 0,
+				'impressions' => 0,
+				'ctr'         => 0.0,
+				'position'    => 0.0,
+			);
+			$lost_clicks = $was['clicks'] - $row['clicks'];
+			$lost_share  = $was['impressions'] ? ( $was['impressions'] - $row['impressions'] ) / $was['impressions'] : 0;
+			if ( $lost_clicks >= 2 || ( $was['impressions'] >= 20 && $lost_share >= 0.3 ) ) {
+				$row['before_clicks']      = $was['clicks'];
+				$row['before_impressions'] = $was['impressions'];
+				$row['post_id']            = url_to_postid( $row['page'] );
+				$row['reason']             = $lost_clicks >= 2
+					/* translators: 1: clicks before, 2: clicks now */
+					? sprintf( __( 'Clicks fell from %1$d to %2$d.', 'sox-seo' ), $was['clicks'], $row['clicks'] )
+					/* translators: 1: impressions before, 2: impressions now */
+					: sprintf( __( 'Shown %1$d times before, %2$d now.', 'sox-seo' ), $was['impressions'], $row['impressions'] );
+				$out[] = $row;
+			}
+		}
+		usort(
+			$out,
+			static function ( $a, $b ) {
+				$clicks = ( $b['before_clicks'] - $b['clicks'] ) - ( $a['before_clicks'] - $a['clicks'] );
+				return $clicks ? $clicks : ( $b['before_impressions'] - $b['impressions'] ) - ( $a['before_impressions'] - $a['impressions'] );
+			}
+		);
+		return array_slice( $out, 0, 15 );
 	}
 
 	/**

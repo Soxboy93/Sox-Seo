@@ -129,6 +129,37 @@ class Sox_SEO_Frontend {
 	 * @return string
 	 */
 	public static function document_title( $title ) {
+		// The head, the schema and social tags all ask for the title: work it
+		// out once per page view.
+		$key = self::view_key();
+		if ( isset( self::$memo['title'][ $key ] ) ) {
+			return '' === self::$memo['title'][ $key ] ? $title : self::$memo['title'][ $key ];
+		}
+		$out                         = self::build_title();
+		self::$memo['title'][ $key ] = $out;
+		return '' === $out ? $title : $out;
+	}
+
+	/**
+	 * Values already worked out for this page view.
+	 *
+	 * @var array<string,array<string,string>>
+	 */
+	private static $memo = array();
+
+	/**
+	 * What identifies the page view being built.
+	 *
+	 * @return string
+	 */
+	private static function view_key() {
+		return get_queried_object_id() . '|' . (int) is_front_page() . '|' . (int) is_404() . '|' . Sox_SEO_Lang::current() . '|' . max( (int) get_query_var( 'paged' ), (int) get_query_var( 'page' ) );
+	}
+
+	/**
+	 * @return string Escaped title, or '' when Sox SEO has none for this view.
+	 */
+	private static function build_title() {
 		$sep   = Sox_SEO_Options::get( 'separator' );
 		$paged = max( (int) get_query_var( 'paged' ), (int) get_query_var( 'page' ) );
 		$out   = '';
@@ -171,17 +202,25 @@ class Sox_SEO_Frontend {
 		 * @param string $out Title; empty when Sox SEO has none for this view.
 		 */
 		$out = (string) apply_filters( 'sox_seo_title', $out );
-		if ( '' === $out ) {
-			return $title;
-		}
 		// WordPress prints this value into <title> as-is, so escape it here.
-		return esc_html( $out );
+		return '' === $out ? '' : esc_html( $out );
 	}
 
 	/**
 	 * @return string
 	 */
 	public static function description() {
+		$key = self::view_key();
+		if ( ! isset( self::$memo['description'][ $key ] ) ) {
+			self::$memo['description'][ $key ] = self::build_description();
+		}
+		return self::$memo['description'][ $key ];
+	}
+
+	/**
+	 * @return string
+	 */
+	private static function build_description() {
 		$out  = '';
 		$lang = Sox_SEO_Lang::current();
 		if ( $lang && '' !== self::lang_field( 'description', $lang ) ) {

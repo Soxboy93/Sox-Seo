@@ -22,6 +22,8 @@ class Sox_SEO_Admin_Pages {
 		add_submenu_page( 'sox-seo', __( 'Bulk Editor', 'sox-seo' ), __( 'Bulk Editor', 'sox-seo' ), 'manage_options', 'sox-seo-editor', array( __CLASS__, 'page_editor' ) );
 		add_submenu_page( 'sox-seo', __( 'Speed Report', 'sox-seo' ), __( 'Speed Report', 'sox-seo' ), 'manage_options', 'sox-seo-speed', array( __CLASS__, 'page_speed' ) );
 		add_submenu_page( 'sox-seo', __( 'Search Performance', 'sox-seo' ), __( 'Search Performance', 'sox-seo' ), 'manage_options', 'sox-seo-search', array( __CLASS__, 'page_search' ) );
+		add_submenu_page( 'sox-seo', __( 'Index Status', 'sox-seo' ), __( 'Index Status', 'sox-seo' ), 'manage_options', 'sox-seo-index', array( 'Sox_SEO_Index', 'page' ) );
+		add_submenu_page( 'sox-seo', __( 'Rank Tracker', 'sox-seo' ), __( 'Rank Tracker', 'sox-seo' ), 'manage_options', 'sox-seo-rank', array( 'Sox_SEO_Rank', 'page' ) );
 		add_submenu_page( 'sox-seo', __( 'Link Audit', 'sox-seo' ), __( 'Link Audit', 'sox-seo' ), 'manage_options', 'sox-seo-links', array( __CLASS__, 'page_links' ) );
 		if ( class_exists( 'WooCommerce' ) ) {
 			add_submenu_page( 'sox-seo', __( 'Product Feed Check', 'sox-seo' ), __( 'Product Feed Check', 'sox-seo' ), 'manage_options', 'sox-seo-products', array( __CLASS__, 'page_products' ) );
@@ -72,6 +74,11 @@ class Sox_SEO_Admin_Pages {
 		echo '<h2>' . esc_html__( 'Pages close to earning more traffic', 'sox-seo' ) . '</h2>';
 		echo '<p>' . esc_html__( 'These already appear in Google. Open each one and use "Generate with Claude" or "Audit content": Claude is given this search data.', 'sox-seo' ) . '</p>';
 		self::search_table( is_wp_error( $chances ) ? array() : $chances, true );
+
+		$losing = Sox_SEO_GSC::losing_pages();
+		echo '<h2>' . esc_html__( 'Pages losing traffic', 'sox-seo' ) . '</h2>';
+		echo '<p>' . esc_html__( 'Compared with the 28 days before. A page that loses clicks has usually been overtaken by a fresher or fuller page: "What should I add?" asks Claude to compare the page with the searches it appears for and list what is missing.', 'sox-seo' ) . '</p>';
+		self::search_table( is_wp_error( $losing ) ? array() : $losing, true );
 
 		echo '<h2>' . esc_html__( 'Top pages', 'sox-seo' ) . '</h2>';
 		self::search_table( array_slice( $pages, 0, 50 ), false );
@@ -317,7 +324,11 @@ class Sox_SEO_Admin_Pages {
 			self::page_cell( $row['page'], $with_reason ? (int) $row['post_id'] : url_to_postid( $row['page'] ) );
 			echo '</td><td>' . esc_html( number_format_i18n( $row['position'], 1 ) ) . '</td><td>' . esc_html( number_format_i18n( $row['impressions'] ) ) . '</td><td>' . esc_html( number_format_i18n( $row['clicks'] ) ) . '</td><td>' . esc_html( number_format_i18n( $row['ctr'], 1 ) ) . '%</td>';
 			if ( $with_reason ) {
-				echo '<td>' . esc_html( $row['reason'] ) . '</td>';
+				echo '<td>' . esc_html( $row['reason'] );
+				if ( ! empty( $row['post_id'] ) && '' !== Sox_SEO_Options::api_key() ) {
+					echo '<br /><button type="button" class="button button-small sox-seo-refresh" data-post="' . esc_attr( (string) (int) $row['post_id'] ) . '">' . esc_html__( 'What should I add?', 'sox-seo' ) . '</button> <span class="sox-seo-status sox-seo-refresh-status"></span>';
+				}
+				echo '</td>';
 			}
 			echo '</tr>';
 		}

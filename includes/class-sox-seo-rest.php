@@ -139,6 +139,62 @@ class Sox_SEO_Rest {
 		);
 		register_rest_route(
 			self::NS,
+			'/batch',
+			array(
+				array(
+					'methods'             => 'POST',
+					'callback'            => array( __CLASS__, 'batch_start' ),
+					'permission_callback' => array( __CLASS__, 'can_manage' ),
+				),
+				array(
+					'methods'             => 'GET',
+					'callback'            => array( __CLASS__, 'batch_list' ),
+					'permission_callback' => array( __CLASS__, 'can_manage' ),
+				),
+			)
+		);
+		register_rest_route(
+			self::NS,
+			'/category-page',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( __CLASS__, 'category_page' ),
+				'permission_callback' => array( __CLASS__, 'can_edit_term' ),
+				'args'                => array(
+					'term_id' => array(
+						'type'     => 'integer',
+						'required' => true,
+					),
+				),
+			)
+		);
+		register_rest_route(
+			self::NS,
+			'/fields',
+			array(
+				array(
+					'methods'             => 'GET',
+					'callback'            => array( __CLASS__, 'fields_get' ),
+					'permission_callback' => array( __CLASS__, 'can_edit_post' ),
+				),
+				array(
+					'methods'             => 'POST',
+					'callback'            => array( __CLASS__, 'fields_save' ),
+					'permission_callback' => array( __CLASS__, 'can_edit_post' ),
+				),
+			)
+		);
+		register_rest_route(
+			self::NS,
+			'/index-check',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( __CLASS__, 'index_check' ),
+				'permission_callback' => array( __CLASS__, 'can_manage' ),
+			)
+		);
+		register_rest_route(
+			self::NS,
 			'/test',
 			array(
 				'methods'             => 'POST',
@@ -444,158 +500,148 @@ class Sox_SEO_Rest {
 	 * @return array|WP_Error
 	 */
 	public static function bulk( $request ) {
-		$task      = in_array( $request['task'], array( 'alt', 'product_copy', 'lang_meta', 'term_copy', 'refine' ), true ) ? $request['task'] : 'meta';
-		$post_type = sanitize_key( (string) $request['post_type'] );
-		$exclude   = array_map( 'absint', (array) $request['exclude'] );
-		if ( 'lang_meta' === $task || 'term_copy' === $task ) {
-			return self::bulk_extra( $task, sanitize_key( (string) $request['lang'] ), $exclude );
+		$task    = in_array( $request['task'], Sox_SEO_Tasks::names(), true ) ? $request['task'] : 'meta';
+		$exclude = array_map( 'absint', (array) $request['exclude'] );
+		$args    = array(
+			'post_type' => sanitize_key( (string) $request['post_type'] ),
+			'lang'      => sanitize_key( (string) $request['lang'] ),
+		);
+
+		if ( 'refine' === $task && ! Sox_SEO_Meta::is_native() ) {
+			return new WP_Error( 'sox_seo_unsupported', __( 'Keyword review needs Sox SEO to be the active SEO plugin.', 'sox-seo' ), array( 'status' => 400 ) );
 		}
-		if ( 'refine' === $task ) {
-			if ( ! Sox_SEO_Meta::is_native() ) {
-				return new WP_Error( 'sox_seo_unsupported', __( 'Keyword review needs Sox SEO to be the active SEO plugin.', 'sox-seo' ), array( 'status' => 400 ) );
-			}
-			$types = ( $post_type && in_array( $post_type, Sox_SEO_Meta::post_types(), true ) ) ? array( $post_type ) : array();
-			$ids   = Sox_SEO_Automation::unrefined_query( 1, $exclude, $types )->posts;
-			if ( ! $ids ) {
-				return array(
-					'done'      => true,
-					'remaining' => 0,
-				);
-			}
-			$id     = (int) $ids[0];
-			$result = Sox_SEO_Automation::refine( $id );
-			$error  = is_wp_error( $result ) ? $result->get_error_message() : '';
-			if ( is_wp_error( $result ) && in_array( $result->get_error_code(), array( 'sox_seo_no_key', 'sox_seo_api_401', 'sox_seo_api_403' ), true ) ) {
-				return new WP_Error( $result->get_error_code(), $error, array( 'status' => 400 ) );
-			}
-			return array(
-				'done'      => false,
-				'id'        => $id,
-				'title'     => wp_strip_all_tags( get_the_title( $id ) ),
-				'edit_link' => get_edit_post_link( $id, 'raw' ),
-				'output'    => is_array( $result ) ? '[' . $result['focus_keyword'] . '] ' . $result['title'] : '',
-				'error'     => $error,
-				'remaining' => (int) Sox_SEO_Automation::unrefined_query( 1, array(), $types )->found_posts,
-			);
+		if ( 'meta' === $task && ! Sox_SEO_Meta::is_supported( 'post' ) ) {
+			/* translators: %s: SEO plugin name */
+			return new WP_Error( 'sox_seo_unsupported', sprintf( __( 'Writing meta into %s is not supported.', 'sox-seo' ), Sox_SEO_Meta::provider_label() ), array( 'status' => 400 ) );
 		}
 
-		if ( 'meta' === $task ) {
-			if ( ! Sox_SEO_Meta::is_supported( 'post' ) ) {
-				/* translators: %s: SEO plugin name */
-				return new WP_Error( 'sox_seo_unsupported', sprintf( __( 'Writing meta into %s is not supported.', 'sox-seo' ), Sox_SEO_Meta::provider_label() ), array( 'status' => 400 ) );
-			}
-			$types = ( $post_type && in_array( $post_type, Sox_SEO_Meta::post_types(), true ) ) ? array( $post_type ) : array();
-			$ids   = Sox_SEO_Automation::missing_meta( 1, $exclude, $types );
-		} elseif ( 'product_copy' === $task ) {
-			$ids = Sox_SEO_Automation::products_without_copy( 1, $exclude );
-		} else {
-			$ids = Sox_SEO_Images::missing_alt( 1, $exclude );
-		}
-
+		$ids = Sox_SEO_Tasks::next_ids( $task, 1, $exclude, $args );
 		if ( ! $ids ) {
 			return array(
 				'done'      => true,
 				'remaining' => 0,
 			);
 		}
-
 		$id     = (int) $ids[0];
-		if ( 'meta' === $task ) {
-			$result = Sox_SEO_Automation::generate_meta( $id );
-		} elseif ( 'product_copy' === $task ) {
-			$result = Sox_SEO_Automation::generate_product_copy( $id );
-		} else {
-			$result = Sox_SEO_Images::generate( $id );
-		}
-		$error  = is_wp_error( $result ) ? $result->get_error_message() : '';
+		$result = Sox_SEO_Tasks::run( $task, $id, $args );
 
 		// A missing or rejected key will fail for every item: stop the run.
-		if ( is_wp_error( $result ) && in_array( $result->get_error_code(), array( 'sox_seo_no_key', 'sox_seo_api_401', 'sox_seo_api_403' ), true ) ) {
-			return new WP_Error( $result->get_error_code(), $error, array( 'status' => 400 ) );
+		if ( Sox_SEO_Tasks::is_fatal( $result['error'] ) ) {
+			return new WP_Error( $result['error']->get_error_code(), $result['error']->get_error_message(), array( 'status' => 400 ) );
 		}
 
-		if ( 'meta' === $task ) {
-			$output = is_array( $result ) ? $result['title'] . ' — ' . $result['description'] : '';
-		} else {
-			$output = is_string( $result ) ? $result : '';
-		}
-		if ( '' === $error && '' === trim( $output, " \u{2014}" ) ) {
-			$error = __( 'Claude returned nothing usable for this item.', 'sox-seo' );
-		}
-
+		$label = Sox_SEO_Tasks::label( $task, $id );
 		return array(
 			'done'      => false,
 			'id'        => $id,
-			'title'     => wp_strip_all_tags( get_the_title( $id ) ),
-			'edit_link' => get_edit_post_link( $id, 'raw' ),
-			'output'    => $output,
-			'error'     => $error,
-			'remaining' => Sox_SEO_Automation::remaining( $task, $post_type ),
+			'title'     => $label['title'],
+			'edit_link' => $label['edit_link'],
+			'output'    => $result['output'],
+			'error'     => $result['error'] ? $result['error']->get_error_message() : '',
+			'remaining' => Sox_SEO_Tasks::remaining( $task, $args ),
 		);
 	}
 
 	/**
-	 * Bulk steps for second-language meta and category introductions.
+	 * Send a bulk task as one batch, at half price.
 	 *
-	 * @param string $task    lang_meta|term_copy.
-	 * @param string $lang    Language slug, for lang_meta.
-	 * @param int[]  $exclude IDs that failed earlier in this run.
+	 * @param WP_REST_Request $request Request.
 	 * @return array|WP_Error
 	 */
-	private static function bulk_extra( $task, $lang, array $exclude ) {
-		if ( 'lang_meta' === $task ) {
-			$query = Sox_SEO_Lang::missing_query( $lang, 1, $exclude );
-			$ids   = $query->posts;
-		} else {
-			$ids = Sox_SEO_Automation::terms_without_copy( 1, $exclude );
+	public static function batch_start( $request ) {
+		$job = Sox_SEO_Batch::start(
+			sanitize_key( (string) $request['task'] ),
+			array(
+				'post_type' => (string) $request['post_type'],
+				'lang'      => (string) $request['lang'],
+			)
+		);
+		if ( is_wp_error( $job ) ) {
+			return new WP_Error( $job->get_error_code(), $job->get_error_message(), array( 'status' => 400 ) );
 		}
-		if ( ! $ids ) {
-			return array(
-				'done'      => true,
-				'remaining' => 0,
-			);
-		}
-		$id = (int) $ids[0];
+		return $job;
+	}
 
-		if ( 'lang_meta' === $task ) {
-			$result = Sox_SEO_AI::lang_meta( 'post', $id, $lang );
-			if ( ! is_wp_error( $result ) && '' !== $result['description'] ) {
-				Sox_SEO_Lang::set( 'post', $id, 'title', $lang, $result['title'] );
-				Sox_SEO_Lang::set( 'post', $id, 'description', $lang, $result['description'] );
-			}
-			$output    = is_wp_error( $result ) ? '' : $result['title'] . ' — ' . $result['description'];
-			$title     = wp_strip_all_tags( get_the_title( $id ) );
-			$edit      = get_edit_post_link( $id, 'raw' );
-			$remaining = Sox_SEO_Lang::missing_query( $lang, 1 )->found_posts;
-		} else {
-			$term   = get_term( $id );
-			$result = Sox_SEO_AI::term_copy( $id );
-			if ( ! is_wp_error( $result ) ) {
-				$saved  = Sox_SEO_AI::apply_term_copy( $id, $result );
-				$result = is_wp_error( $saved ) ? $saved : $result;
-			}
-			$output    = is_wp_error( $result ) ? '' : wp_trim_words( wp_strip_all_tags( $result ), 30 );
-			$title     = $term && ! is_wp_error( $term ) ? $term->name : '#' . $id;
-			$edit      = $term && ! is_wp_error( $term ) ? get_edit_term_link( $term ) : '';
-			$remaining = count( Sox_SEO_Automation::terms_without_copy( 500 ) );
-		}
+	/**
+	 * @return array
+	 */
+	public static function batch_list() {
+		return Sox_SEO_Batch::jobs();
+	}
 
-		$error = is_wp_error( $result ) ? $result->get_error_message() : '';
-		if ( is_wp_error( $result ) && in_array( $result->get_error_code(), array( 'sox_seo_no_key', 'sox_seo_api_401', 'sox_seo_api_403', 'sox_seo_lang' ), true ) ) {
-			return new WP_Error( $result->get_error_code(), $error, array( 'status' => 400 ) );
-		}
-		if ( '' === $error && '' === $output ) {
-			$error = __( 'Claude returned nothing usable for this item.', 'sox-seo' );
+	/**
+	 * Write a category page's heading and text, for the category screen to
+	 * show before it is saved.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return array|WP_Error
+	 */
+	public static function category_page( $request ) {
+		$page = Sox_SEO_AI::category_page( (int) $request['term_id'] );
+		if ( is_wp_error( $page ) ) {
+			return new WP_Error( $page->get_error_code(), $page->get_error_message(), array( 'status' => 400 ) );
 		}
 		return array(
-			'done'      => false,
-			'id'        => $id,
-			'title'     => $title,
-			'edit_link' => $edit,
-			'output'    => $output,
-			'error'     => $error,
-			'remaining' => (int) $remaining,
+			'heading' => $page['heading'],
+			'html'    => Sox_SEO_AI::category_page_html( $page ),
+			'faqs'    => $page['faqs'],
 		);
+	}
+
+	/**
+	 * SEO fields of a post, with its score, for editors that have no SEO
+	 * box of their own (Elementor).
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return array
+	 */
+	public static function fields_get( $request ) {
+		$post_id = (int) $request['post_id'];
+		$out     = array();
+		foreach ( array( 'title', 'description', 'focus_keyword', 'noindex' ) as $field ) {
+			$out[ $field ] = Sox_SEO_Meta::get_post( $post_id, $field );
+		}
+		$out['analysis'] = Sox_SEO_Analyzer::analyze( $post_id );
+		return $out;
+	}
+
+	/**
+	 * @param WP_REST_Request $request Request.
+	 * @return array
+	 */
+	public static function fields_save( $request ) {
+		$post_id = (int) $request['post_id'];
+		foreach ( array( 'title', 'focus_keyword' ) as $field ) {
+			if ( null !== $request[ $field ] ) {
+				Sox_SEO_Meta::set_post( $post_id, $field, sanitize_text_field( (string) $request[ $field ] ) );
+			}
+		}
+		if ( null !== $request['description'] ) {
+			Sox_SEO_Meta::set_post( $post_id, 'description', sanitize_textarea_field( (string) $request['description'] ) );
+		}
+		if ( null !== $request['noindex'] ) {
+			Sox_SEO_Meta::set_post( $post_id, 'noindex', $request['noindex'] ? '1' : '' );
+		}
+		return self::fields_get( $request );
+	}
+
+	/**
+	 * Ask Google about one page now.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return array|WP_Error
+	 */
+	public static function index_check( $request ) {
+		$url = esc_url_raw( (string) $request['url'] );
+		if ( '' === $url || wp_parse_url( $url, PHP_URL_HOST ) !== wp_parse_url( home_url(), PHP_URL_HOST ) ) {
+			return new WP_Error( 'sox_seo_index', __( 'Only pages of this site can be checked.', 'sox-seo' ), array( 'status' => 400 ) );
+		}
+		$result = Sox_SEO_Index::check( $url );
+		if ( is_wp_error( $result ) ) {
+			return new WP_Error( $result->get_error_code(), $result->get_error_message(), array( 'status' => 400 ) );
+		}
+		$result['advice'] = Sox_SEO_Index::advice_for( $result['state'] );
+		return $result;
 	}
 
 	/**

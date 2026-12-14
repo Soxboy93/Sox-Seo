@@ -33,14 +33,37 @@ class Sox_SEO_Link_Audit {
 	 * @param string $mode start|continue.
 	 */
 	public static function cron( $mode = 'start' ) {
+		// Book the follow-up first: if this run is cut off by the server's
+		// time limit, the scan still carries on instead of stalling.
+		$next = time() + 5 * MINUTE_IN_SECONDS;
+		if ( ! wp_next_scheduled( self::CRON_HOOK, array( 'continue' ) ) ) {
+			wp_schedule_single_event( $next, self::CRON_HOOK, array( 'continue' ) );
+		}
 		$deadline = time() + 30;
 		$result   = self::step( 'start' === $mode );
-		while ( ! $result['done'] && time() < $deadline ) {
+		while ( ! $result['done'] && ! $result['busy'] && time() < $deadline ) {
 			$result = self::step();
 		}
-		if ( ! $result['done'] ) {
-			wp_schedule_single_event( time() + 2 * MINUTE_IN_SECONDS, self::CRON_HOOK, array( 'continue' ) );
+		if ( $result['done'] ) {
+			wp_clear_scheduled_hook( self::CRON_HOOK, array( 'continue' ) );
 		}
+	}
+
+	/**
+	 * Post a link points to, remembered for the rest of the request.
+	 *
+	 * @param string $url URL on this site.
+	 * @return int
+	 */
+	private static function resolve( $url ) {
+		static $seen = array();
+		if ( ! isset( $seen[ $url ] ) ) {
+			if ( count( $seen ) > 5000 ) {
+				$seen = array();
+			}
+			$seen[ $url ] = (int) url_to_postid( $url );
+		}
+		return $seen[ $url ];
 	}
 
 	/**
@@ -80,6 +103,18 @@ class Sox_SEO_Link_Audit {
 		if ( function_exists( 'set_time_limit' ) ) {
 			@set_time_limit( 120 ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
 		}
+		// One scan at a time: the background job and the Link Audit screen
+		// would otherwise overwrite each other's progress.
+		if ( get_transient( 'sox_seo_link_audit_lock' ) ) {
+			$state = self::state();
+			return array(
+				'scanned' => $state['scanned'],
+				'total'   => max( $state['total'], $state['scanned'] ),
+				'done'    => (bool) $state['finished'],
+				'busy'    => true,
+			);
+		}
+		set_transient( 'sox_seo_link_audit_lock', 1, 3 * MINUTE_IN_SECONDS );
 		$state = self::state();
 		if ( $restart || $state['finished'] ) {
 			$counts = 0;
@@ -112,7 +147,7 @@ class Sox_SEO_Link_Audit {
 			$targets = array();
 			foreach ( self::extract_links( $post ) as $url ) {
 				$is_internal = wp_parse_url( $url, PHP_URL_HOST ) === $host;
-				$target_id   = $is_internal ? url_to_postid( $url ) : 0;
+				$target_id   = $is_internal ? self::resolve( $url ) : 0;
 				if ( $target_id ) {
 					if ( $target_id !== $post->ID ) {
 						$targets[ $target_id ] = true;
@@ -148,11 +183,13 @@ class Sox_SEO_Link_Audit {
 			$state['checked']  = array(); // Only needed during a scan.
 		}
 		update_option( self::OPTION, $state, false );
+		delete_transient( 'sox_seo_link_audit_lock' );
 
 		return array(
 			'scanned' => $state['scanned'],
 			'total'   => max( $state['total'], $state['scanned'] ),
 			'done'    => (bool) $state['finished'],
+			'busy'    => false,
 		);
 	}
 
@@ -200,7 +237,7 @@ class Sox_SEO_Link_Audit {
 	 */
 	private static function http_status( $url, $is_internal ) {
 		$args = array(
-			'timeout'     => 8,
+			'timeout'     => 5,
 			'redirection' => 3,
 			'user-agent'  => 'Mozilla/5.0 (compatible; link checker; +' . home_url( '/' ) . ')',
 		);
@@ -248,6 +285,7 @@ class Sox_SEO_Link_Audit {
 				'orderby'        => 'modified',
 			)
 		);
+		update_postmeta_cache( array_map( 'intval', $ids ) );
 		$out = array();
 		foreach ( $ids as $id ) {
 			if ( ! Sox_SEO_Meta::get_post( $id, 'noindex' ) ) {

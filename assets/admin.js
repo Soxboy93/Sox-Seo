@@ -308,6 +308,10 @@
 					if ( result.done ) {
 						break;
 					}
+					if ( result.busy ) {
+						// The background scan holds the lock: wait for it.
+						await new Promise( ( resolve ) => setTimeout( resolve, 5000 ) );
+					}
 				}
 				setStatus( status, t.scanDone );
 				window.location.reload();
@@ -623,7 +627,96 @@
 		} );
 	}
 
+	/* ---- Batch mode ------------------------------------------------------- */
+
+	function initBatch() {
+		$$( '.sox-seo-batch-start' ).forEach( ( button ) => {
+			const card = button.closest( '.sox-seo-card' );
+			const status = $( '.sox-seo-batch-status', card );
+			const type = $( '.sox-seo-bulk-type', card );
+			button.addEventListener( 'click', () => {
+				// eslint-disable-next-line no-alert
+				if ( ! window.confirm( t.batchConfirm ) ) {
+					return;
+				}
+				withButton( button, status, () =>
+					api( '/batch', {
+						task: card.dataset.task,
+						post_type: type ? type.value : '',
+						lang: card.dataset.lang || '',
+					} ).then( ( job ) => {
+						setStatus( status, t.batchStarted.replace( '%d', job.count ) );
+						button.disabled = true;
+					} )
+				);
+			} );
+		} );
+	}
+
+	/* ---- Category page text --------------------------------------------- */
+
+	function initCategoryPage() {
+		const button = $( '.sox-seo-category-page' );
+		if ( ! button ) {
+			return;
+		}
+		const row = button.closest( '.sox-seo-term' );
+		const status = $( '.sox-seo-category-page-status', row );
+		button.addEventListener( 'click', () =>
+			withButton( button, status, () =>
+				api( '/category-page', { term_id: parseInt( row.dataset.term, 10 ) } ).then( ( page ) => {
+					$( '#sox-seo-field-heading' ).value = page.heading;
+					$( '#sox-seo-field-bottom' ).value = page.html;
+					$( '#sox-seo-field-faq' ).value = JSON.stringify( page.faqs );
+					setStatus( status, t.pageWritten );
+				} )
+			)
+		);
+	}
+
+	/* ---- Content refresh suggestions ------------------------------------ */
+
+	function initRefresh() {
+		$$( '.sox-seo-refresh' ).forEach( ( button ) => {
+			const cell = button.closest( 'td' );
+			const status = $( '.sox-seo-refresh-status', cell );
+			button.addEventListener( 'click', () =>
+				withButton( button, status, () =>
+					api( '/audit', { post_id: parseInt( button.dataset.post, 10 ) } ).then( ( audit ) => {
+						setStatus( status, '' );
+						const box = el( 'div', 'sox-seo-refresh-result' );
+						renderAudit( box, audit );
+						cell.append( box );
+						button.remove();
+					} )
+				)
+			);
+		} );
+	}
+
+	/* ---- Index check of one page ----------------------------------------- */
+
+	function initIndexCheck() {
+		$$( '.sox-seo-index-check' ).forEach( ( button ) => {
+			const status = button.nextElementSibling;
+			button.addEventListener( 'click', () => {
+				button.disabled = true;
+				setStatus( status, t.checking );
+				api( '/index-check', { url: button.dataset.url } )
+					.then( ( result ) => setStatus( status, result.state + ( result.advice ? ' — ' + result.advice : '' ) ) )
+					.catch( ( error ) => setStatus( status, errorText( error ), true ) )
+					.finally( () => {
+						button.disabled = false;
+					} );
+			} );
+		} );
+	}
+
 	document.addEventListener( 'DOMContentLoaded', () => {
+		initBatch();
+		initCategoryPage();
+		initRefresh();
+		initIndexCheck();
 		initMetaBox();
 		initTerm();
 		initTest();

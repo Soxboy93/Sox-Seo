@@ -11,6 +11,7 @@ defined( 'ABSPATH' ) || exit;
 class Sox_SEO_Extras {
 
 	const INDEXNOW_KEY = 'sox_seo_indexnow_key';
+	const LLMS_CACHE   = 'sox_seo_llms_txt';
 
 	/**
 	 * Crawlers that collect pages to train AI models. Search crawlers
@@ -31,6 +32,15 @@ class Sox_SEO_Extras {
 		if ( Sox_SEO_Options::get( 'indexnow' ) ) {
 			add_action( 'transition_post_status', array( __CLASS__, 'indexnow_on_change' ), 20, 3 );
 		}
+
+		// The saved copy of /llms.txt is rebuilt when anything it lists changes.
+		foreach ( array( 'save_post', 'deleted_post', 'trashed_post', 'edited_term', 'update_option_sox_seo_options' ) as $hook ) {
+			add_action( $hook, array( __CLASS__, 'flush_llms_txt' ) );
+		}
+	}
+
+	public static function flush_llms_txt() {
+		delete_transient( self::LLMS_CACHE );
 	}
 
 	/* ---- /llms.txt and the IndexNow key file ---------------------------- */
@@ -44,9 +54,18 @@ class Sox_SEO_Extras {
 		$file = ltrim( substr( $path, strlen( $base ) ), '/' );
 
 		if ( 'llms.txt' === $file && Sox_SEO_Options::get( 'llms_txt' ) ) {
-			nocache_headers();
+			// AI crawlers fetch this file often. Build it once and keep the
+			// copy until a page changes, and let caches and CDNs hold it too.
+			$body = get_transient( self::LLMS_CACHE );
+			if ( ! is_string( $body ) ) {
+				$body = self::llms_txt();
+				set_transient( self::LLMS_CACHE, $body, DAY_IN_SECONDS );
+			}
+			status_header( 200 );
 			header( 'Content-Type: text/plain; charset=utf-8' );
-			echo self::llms_txt(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+			header( 'Cache-Control: public, max-age=3600' );
+			header( 'X-Robots-Tag: noindex' );
+			echo $body; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 			exit;
 		}
 
@@ -79,25 +98,27 @@ class Sox_SEO_Extras {
 			if ( ! post_type_exists( $type ) ) {
 				continue;
 			}
-			$ids = get_posts(
+			// Whole posts, with their meta loaded in one query, rather than
+			// one lookup per post.
+			$posts = get_posts(
 				array(
 					'post_type'      => $type,
 					'post_status'    => 'publish',
 					'posts_per_page' => $section[1],
-					'fields'         => 'ids',
 					'orderby'        => 'modified',
 					'post__not_in'   => Sox_SEO_Meta::utility_page_ids(), // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_post__not_in
 					'has_password'   => false,
 				)
 			);
 			$items = array();
-			foreach ( $ids as $id ) {
+			foreach ( $posts as $post ) {
+				$id = $post->ID;
 				if ( Sox_SEO_Meta::get_post( $id, 'noindex' ) ) {
 					continue;
 				}
 				$description = Sox_SEO_Meta::get_post( $id, 'description' );
 				$description = ( $description && false === strpos( $description, '%' ) ) ? ': ' . $description : '';
-				$items[]     = '- [' . wp_strip_all_tags( get_the_title( $id ) ) . '](' . get_permalink( $id ) . ')' . $description;
+				$items[]     = '- [' . wp_strip_all_tags( get_the_title( $post ) ) . '](' . get_permalink( $post ) . ')' . $description;
 			}
 			if ( $items ) {
 				$lines[] = '## ' . $section[0];
@@ -214,16 +235,21 @@ class Sox_SEO_Extras {
 	 * "Detect FAQs" button.
 	 */
 	public static function faq_schema() {
-		if ( ! is_singular() ) {
+		if ( is_singular() ) {
+			$post = get_queried_object();
+			$faqs = get_post_meta( $post->ID, '_sox_seo_faq', true );
+			// Rank Math and Yoast FAQ blocks print this markup themselves.
+			if ( false !== strpos( $post->post_content, 'wp:rank-math/faq-block' ) || false !== strpos( $post->post_content, 'wp:yoast/faq-block' ) ) {
+				return;
+			}
+		} elseif ( ( is_category() || is_tax() ) && ! is_paged() ) {
+			// Questions in a category's text below the list, which is shown
+			// on its first page only.
+			$faqs = get_term_meta( get_queried_object_id(), '_sox_seo_faq', true );
+		} else {
 			return;
 		}
-		$post = get_queried_object();
-		$faqs = get_post_meta( $post->ID, '_sox_seo_faq', true );
 		if ( ! is_array( $faqs ) || ! $faqs ) {
-			return;
-		}
-		// Rank Math and Yoast FAQ blocks print this markup themselves.
-		if ( false !== strpos( $post->post_content, 'wp:rank-math/faq-block' ) || false !== strpos( $post->post_content, 'wp:yoast/faq-block' ) ) {
 			return;
 		}
 		$entities = array();

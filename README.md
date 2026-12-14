@@ -14,13 +14,20 @@ It covers the feature set people install Rank Math, Yoast SEO, All in One SEO an
 | **AI internal links** | Claude suggests where a page should link to other pages on the site; tick the ones you want and they are inserted and saved as a revision. |
 | **AI content audit** | Claude reviews a page against its focus keyword and lists specific fixes (missing subtopics, thin sections, slow intro), ranked by priority. Nothing is rewritten for you. |
 | **AI product descriptions** | Claude writes a product's short and full description from its attributes. Preview and edit before saving; the previous text is kept. Bulk mode fills in missing short descriptions only. |
+| **Index monitor** | Asks Google, page by page, whether each page is in its index and why not, once a week in the background. Lists pages Google has never seen, visited but skipped, or dropped, with what to do about each. |
+| **Rank tracker** | Your daily Google position for the searches you choose, with a 30-day trend line, the page Google shows, and a warning on the dashboard when a search falls three places or more. |
+| **SEO panel in Elementor** | Title, description, focus keyword, live score and "Write with Claude" inside Elementor's page settings, where the normal WordPress box is hidden. |
+| **Category pages** | Each category gets its own page heading and a text under the products: Claude writes a short buying guide with common questions, marked up as FAQ. Pages after the first stay a plain list. |
+| **Video markup** | YouTube players on a page get VideoObject markup (name, thumbnail, upload date from YouTube) so the page can appear in video results. Plain links to YouTube are not counted. |
+| **Content refresh** | The Search screen lists pages losing clicks or impressions compared with the month before, and pages close to page one, each with a "What should I add?" button. |
 | **Google Search Console** | Connect once and Claude is given the real searches each page appears for when it writes titles and audits content. A Search Performance screen lists pages that are close to ranking higher. |
 | **Second-language SEO** | On TranslatePress sites, every page and category gets an extra SEO title and description per language, written by Claude as a native speaker would search, plus a sitemap of the translated URLs. |
 | **Category introductions** | Claude writes a short buying guide for each category from the items in it. Preview on the category screen, or fill all empty categories in bulk. |
 | **Category pages** | Each category can have its own page heading (menus keep the short name) and a text below the products for buying advice, comparisons and common questions. |
 | **Focus keyword review** | Claude replaces over-long or missing focus keywords with the short phrase people search for, and adjusts titles and descriptions only where they do not carry it. Previous values are kept. |
 | **Smart 404 fixes** | Claude matches logged 404 addresses to the live page that truly replaces each one and proposes the redirects; junk and bot probes are left alone. |
-| **Autopilot** | Hourly background job that works through everything still missing SEO data, capped by a daily limit so API spend stays predictable. |
+| **Autopilot** | Hourly background job that works through everything still missing SEO data, capped by a daily limit so API spend stays predictable. Pages published and images uploaded wait in the same queue under the same limit, so an import cannot fire hundreds of paid calls at once. |
+| **Batch mode** | Any bulk task can be sent as one batch at half the API price. Results arrive within the hour (at most a day) and are saved in the background; the browser can be closed. |
 | **On-page check** | A 0–100 score with a checklist per page (lengths, keyword placement, density, alt text, links). Runs locally, no API cost. Shown in the editor and as a column in post lists. |
 | **Meta tags** | Title templates, meta description, canonical URL, robots (noindex per page, search results, cart/checkout/account), Open Graph and X/Twitter cards, product price tags. |
 | **Schema** | JSON-LD graph: Organization, WebSite with search action, WebPage, BreadcrumbList, Article. WooCommerce product schema is enriched with brand, GTIN/MPN and all gallery images. |
@@ -34,7 +41,7 @@ It covers the feature set people install Rank Math, Yoast SEO, All in One SEO an
 | **Link audit** | Scans every page for broken links and for pages nothing links to, on demand or weekly in the background. Claude then favours those unlinked pages when suggesting internal links. |
 | **IndexNow** | Tells Bing, Yandex and other IndexNow engines the moment a page changes. |
 | **AI assistants** | Publishes `/llms.txt`, and can ask AI companies not to train on the site via robots.txt. |
-| **Shipping & returns schema** | Delivery cost, delivery time and returns policy on every product offer, as Google asks for in product results. |
+| **Shipping & returns schema** | Delivery cost, delivery time and returns policy on every product offer, as Google asks for in product results, including exchange-only policies. |
 | **Barcode import** | Upload a CSV of SKU and GTIN; each barcode's check digit is verified before saving. |
 | **Bulk editor** | One table to edit every title, description and focus keyword, including the second-language ones. |
 | **Speed report** | Google PageSpeed test of one page per template, with the biggest savings listed. |
@@ -43,7 +50,8 @@ It covers the feature set people install Rank Math, Yoast SEO, All in One SEO an
 | **Product feed check** | Lists products missing what Google Merchant Center asks for: image, price, description, brand, GTIN. |
 | **Import** | Copies titles, descriptions, keywords and canonicals from Rank Math, Yoast SEO or SEOPress. |
 | **Weekly report** | E-mail summary of what Claude wrote, what is still missing, new 404s, broken links and search clicks. |
-| **Redirects & 404s** | Redirect manager (301/302/307) with hit counts, and a 404 log with one-click "redirect this". |
+| **Redirects & 404s** | Redirect manager (301/302/307) with hit counts, and a 404 log with one-click "redirect this". Bot probes are not logged: only addresses someone followed a link to, or a search engine asked for. |
+| **Automatic redirects** | A deleted product sends visitors to its category, a deleted page to its parent, and a renamed page or category to its new address. Restoring a page removes its redirect. |
 
 ## Works with your existing SEO plugin
 
@@ -95,7 +103,14 @@ Code written against Rank Math's filters (`rank_math/frontend/title` and the des
 
 ## Models and cost
 
-The default model is Claude Opus 5.5. You can switch to Sonnet 5.5 or Haiku 5.5 in settings to cut cost on large catalogues, or Fable 5.2 for the highest quality. API usage is billed by Anthropic to your key; the settings page shows requests and tokens per month. Each page or image is one request.
+The default model is Claude Opus 5.5. You can switch to Sonnet 5.5 or Haiku 5.5 in settings to cut cost on large catalogues, or Fable 5.2 for the highest quality. Image alt text uses its own, cheaper model setting (Haiku 5.5 by default), since it is one plain sentence. API usage is billed by Anthropic to your key; the settings page and dashboard show requests, tokens and an estimated cost per month. Each page or image is one request.
+
+What keeps the bill down:
+
+- **Prompt caching.** The instructions and the shop facts (delivery, returns, payment, your category list) are the same on every request and are cached, so repeat requests read them at a fraction of the input price.
+- **Batch mode** for bulk work, at half price.
+- **Less text where less is needed.** Titles and descriptions are written from the first 12,000 characters of a page; audits and full descriptions get the whole page.
+- **No paying twice.** An empty answer counts as a failure, so it is not picked again, and each Search Console lookup is shared by every page in a run.
 
 If Claude declines a request, the plugin opts into Anthropic's server-side fallback so the request is retried on another model instead of failing.
 

@@ -166,6 +166,8 @@ class Sox_SEO_WooCommerce {
 						'merchantReturnDays'   => (int) $o['return_days'],
 						'returnMethod'         => 'https://schema.org/ReturnByMail',
 						'returnFees'           => 'free' === $o['return_fees'] ? 'https://schema.org/FreeReturn' : 'https://schema.org/ReturnFeesCustomerResponsibility',
+						// Shops that only exchange say so, rather than promise a refund.
+						'refundType'           => 'exchange' === $o['return_refund'] ? 'https://schema.org/ExchangeRefund' : 'https://schema.org/FullRefund',
 					)
 					: array(
 						'@type'                => 'MerchantReturnPolicy',

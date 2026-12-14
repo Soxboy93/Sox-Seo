@@ -62,7 +62,10 @@ class Sox_SEO_Admin {
 	public static function assets( $hook ) {
 		$screen  = get_current_screen();
 		$is_ours = false !== strpos( $hook, 'sox-seo' );
-		$is_edit = $screen && in_array( $screen->base, array( 'post', 'term', 'edit' ), true );
+		// Only the edit screens of content the plugin manages: not orders,
+		// coupons or page builder templates.
+		$is_edit = $screen && in_array( $screen->base, array( 'post', 'term', 'edit', 'edit-tags' ), true )
+			&& ( in_array( $screen->post_type, Sox_SEO_Meta::post_types(), true ) || ( $screen->taxonomy && is_taxonomy_viewable( $screen->taxonomy ) ) );
 		if ( ! $is_ours && ! $is_edit ) {
 			return;
 		}
@@ -113,6 +116,11 @@ class Sox_SEO_Admin {
 					/* translators: 1: scanned, 2: total */
 					'scanning'     => __( 'Scanned %1$d of %2$d…', 'sox-seo' ),
 					'scanDone'     => __( 'Scan finished. Reloading…', 'sox-seo' ),
+					'batchConfirm' => __( 'Send everything this task still has to do as one batch? It costs half the normal price; results are saved by themselves, usually within the hour and at most within a day. You can close this page.', 'sox-seo' ),
+					/* translators: %d: number of items */
+					'batchStarted' => __( 'Batch sent with %d item(s). Results will be saved in the background.', 'sox-seo' ),
+					'pageWritten'  => __( 'Heading and text filled in below. Review them, then press Update to save.', 'sox-seo' ),
+					'checking'     => __( 'Asking Google…', 'sox-seo' ),
 					'priority'     => array(
 						'high'   => __( 'High', 'sox-seo' ),
 						'medium' => __( 'Medium', 'sox-seo' ),
@@ -267,8 +275,19 @@ class Sox_SEO_Admin {
 								<?php endforeach; ?>
 							</select>
 							<p class="description"><?php esc_html_e( 'How hard Claude thinks before answering. Higher is slower and costs more.', 'sox-seo' ); ?></p>
-						</td>
-					</tr>
+							</td>
+							</tr>
+							<tr>
+								<th scope="row"><?php esc_html_e( 'Model for photo descriptions', 'sox-seo' ); ?></th>
+								<td>
+									<select name="<?php echo esc_attr( $option ); ?>[model_alt]">
+										<?php foreach ( Sox_SEO_Options::models() as $id => $label ) : ?>
+											<option value="<?php echo esc_attr( $id ); ?>" <?php selected( Sox_SEO_Options::get( 'model_alt' ), $id ); ?>><?php echo esc_html( $label ); ?></option>
+										<?php endforeach; ?>
+									</select>
+									<p class="description"><?php esc_html_e( 'Alt text is one plain sentence about what a photo shows. A smaller model writes it well for far less; everything else uses the model above.', 'sox-seo' ); ?></p>
+								</td>
+							</tr>
 					<tr>
 						<th scope="row"><?php esc_html_e( 'Language', 'sox-seo' ); ?></th>
 						<td><?php self::text( 'language', __( 'For example "Arabic" or "English". Leave blank to match each page\'s own language.', 'sox-seo' ) ); ?></td>
@@ -276,7 +295,11 @@ class Sox_SEO_Admin {
 					<tr>
 						<th scope="row"><?php esc_html_e( 'Brand voice & rules', 'sox-seo' ); ?></th>
 						<td><?php self::textarea( 'brand_voice', __( 'Optional. Tell Claude about your business, audience, tone, and anything it must always or never say.', 'sox-seo' ) ); ?></td>
-					</tr>
+						</tr>
+						<tr>
+							<th scope="row"><?php esc_html_e( 'Shop facts', 'sox-seo' ); ?></th>
+							<td><?php self::textarea( 'site_facts', __( 'One fact per line: payment methods, warranty, delivery areas, opening hours, anything true on every page. Claude is given these and your category list with every request, so it never has to guess them. Delivery and returns set further down are included automatically.', 'sox-seo' ) ); ?></td>
+						</tr>
 					<tr>
 						<th scope="row"><?php esc_html_e( 'Automation', 'sox-seo' ); ?></th>
 						<td>
@@ -298,10 +321,10 @@ class Sox_SEO_Admin {
 						<th scope="row"><?php esc_html_e( 'API usage', 'sox-seo' ); ?></th>
 						<td>
 							<table class="widefat striped sox-seo-usage">
-								<thead><tr><th><?php esc_html_e( 'Month', 'sox-seo' ); ?></th><th><?php esc_html_e( 'Requests', 'sox-seo' ); ?></th><th><?php esc_html_e( 'Input tokens', 'sox-seo' ); ?></th><th><?php esc_html_e( 'Output tokens', 'sox-seo' ); ?></th></tr></thead>
+								<thead><tr><th><?php esc_html_e( 'Month', 'sox-seo' ); ?></th><th><?php esc_html_e( 'Requests', 'sox-seo' ); ?></th><th><?php esc_html_e( 'Input tokens', 'sox-seo' ); ?></th><th><?php esc_html_e( 'Output tokens', 'sox-seo' ); ?></th><th><?php esc_html_e( 'Estimated cost', 'sox-seo' ); ?></th></tr></thead>
 								<tbody>
 								<?php foreach ( array_reverse( $usage, true ) as $month => $row ) : ?>
-									<tr><td><?php echo esc_html( $month ); ?></td><td><?php echo esc_html( number_format_i18n( $row['requests'] ) ); ?></td><td><?php echo esc_html( number_format_i18n( $row['input'] ) ); ?></td><td><?php echo esc_html( number_format_i18n( $row['output'] ) ); ?></td></tr>
+									<tr><td><?php echo esc_html( $month ); ?></td><td><?php echo esc_html( number_format_i18n( $row['requests'] ) ); ?></td><td><?php echo esc_html( number_format_i18n( $row['input'] ) ); ?><?php echo ! empty( $row['cached'] ) ? ' <span class="description">(' . esc_html( number_format_i18n( $row['cached'] ) ) . ' ' . esc_html__( 'from cache', 'sox-seo' ) . ')</span>' : ''; ?></td><td><?php echo esc_html( number_format_i18n( $row['output'] ) ); ?></td><td><?php echo ! empty( $row['cost'] ) ? esc_html( '$' . number_format_i18n( $row['cost'], 2 ) ) : '—'; ?></td></tr>
 								<?php endforeach; ?>
 								</tbody>
 							</table>
@@ -339,9 +362,17 @@ class Sox_SEO_Admin {
 							/* translators: %s: site URL */
 							self::text( 'gsc_property', sprintf( __( 'Leave blank for %s. For a domain property enter sc-domain:example.com', 'sox-seo' ), home_url( '/' ) ) );
 							?>
-						</td>
-					</tr>
-				</table>
+							</td>
+							</tr>
+							<tr>
+								<th scope="row"><?php esc_html_e( 'Monitoring', 'sox-seo' ); ?></th>
+								<td><?php self::checkbox( 'index_monitor', __( 'Check every page with Google each week and report the ones it has not indexed', 'sox-seo' ) ); ?></td>
+							</tr>
+							<tr>
+								<th scope="row"><?php esc_html_e( 'Searches to track', 'sox-seo' ); ?></th>
+								<td><?php self::textarea( 'rank_keywords', __( 'One search per line, as people type it into Google. Their position is recorded every day on the Rank Tracker screen.', 'sox-seo' ) ); ?></td>
+							</tr>
+							</table>
 
 				<h2><?php esc_html_e( 'Crawlers & reports', 'sox-seo' ); ?></h2>
 				<table class="form-table" role="presentation">
@@ -531,8 +562,14 @@ class Sox_SEO_Admin {
 									<select name="<?php echo esc_attr( $option ); ?>[return_fees]">
 										<option value="customer" <?php selected( Sox_SEO_Options::get( 'return_fees' ), 'customer' ); ?>><?php esc_html_e( 'paid by the customer', 'sox-seo' ); ?></option>
 										<option value="free" <?php selected( Sox_SEO_Options::get( 'return_fees' ), 'free' ); ?>><?php esc_html_e( 'free', 'sox-seo' ); ?></option>
-									</select>
-								</label>
+										</select>
+										</label>
+										<label><?php esc_html_e( 'The customer gets', 'sox-seo' ); ?>
+											<select name="<?php echo esc_attr( $option ); ?>[return_refund]">
+												<option value="refund" <?php selected( Sox_SEO_Options::get( 'return_refund' ), 'refund' ); ?>><?php esc_html_e( 'their money back', 'sox-seo' ); ?></option>
+												<option value="exchange" <?php selected( Sox_SEO_Options::get( 'return_refund' ), 'exchange' ); ?>><?php esc_html_e( 'an exchange only', 'sox-seo' ); ?></option>
+											</select>
+										</label>
 							</p>
 							<p class="description"><?php esc_html_e( 'Must match the returns policy published on the site.', 'sox-seo' ); ?></p>
 						</td>
@@ -570,7 +607,8 @@ class Sox_SEO_Admin {
 						<th scope="row"><?php esc_html_e( 'Redirects', 'sox-seo' ); ?></th>
 						<td>
 							<?php self::checkbox( 'redirects_enabled', __( 'Enable the redirect manager', 'sox-seo' ) ); ?><br />
-							<?php self::checkbox( 'log_404', __( 'Log "page not found" errors so broken URLs can be redirected', 'sox-seo' ) ); ?>
+							<?php self::checkbox( 'log_404', __( 'Log "page not found" errors so broken URLs can be redirected', 'sox-seo' ) ); ?><br />
+							<?php self::checkbox( 'auto_redirects', __( 'Redirect automatically when a page or product is deleted or its address changes', 'sox-seo' ), __( 'A deleted product sends visitors to its category; a renamed page to its new address.', 'sox-seo' ) ); ?>
 						</td>
 					</tr>
 				</table>
@@ -585,12 +623,45 @@ class Sox_SEO_Admin {
 	/* Bulk optimizer                                                         */
 	/* --------------------------------------------------------------------- */
 
+	/**
+	 * Start button, batch button and batch progress of a bulk card.
+	 *
+	 * @param string $task Task.
+	 * @param string $lang Language, for lang_meta.
+	 */
+	private static function bulk_buttons( $task, $lang = '' ) {
+		$job = Sox_SEO_Batch::active( $task, $lang );
+		?>
+		<p>
+			<button type="button" class="button button-primary sox-seo-bulk-start"><?php esc_html_e( 'Start', 'sox-seo' ); ?></button>
+			<button type="button" class="button sox-seo-batch-start" <?php disabled( (bool) $job ); ?>><?php esc_html_e( 'Run in background at half price', 'sox-seo' ); ?></button>
+			<span class="sox-seo-status"></span>
+		</p>
+		<p class="sox-seo-batch-status sox-seo-muted">
+			<?php
+			if ( $job ) {
+				/* translators: 1: number of items, 2: time since */
+				printf( esc_html__( 'A batch of %1$d item(s) was sent %2$s ago. Its results are saved by themselves when it finishes.', 'sox-seo' ), (int) $job['count'], esc_html( human_time_diff( (int) $job['created'] ) ) );
+			} else {
+				foreach ( Sox_SEO_Batch::jobs() as $done ) {
+					if ( $done['task'] === $task && (string) $done['args']['lang'] === (string) $lang && 'done' === $done['status'] ) {
+						/* translators: 1: saved, 2: failed, 3: time since */
+						printf( esc_html__( 'Last batch: %1$d saved, %2$d failed, finished %3$s ago.', 'sox-seo' ), (int) $done['saved'], (int) $done['failed'], esc_html( human_time_diff( (int) $done['finished'] ) ) );
+						break;
+					}
+				}
+			}
+			?>
+		</p>
+		<?php
+	}
+
 	public static function page_bulk() {
 		$meta_ok = Sox_SEO_Meta::is_supported( 'post' );
 		?>
 		<div class="wrap sox-seo">
 			<h1><?php esc_html_e( 'Bulk AI Optimizer', 'sox-seo' ); ?></h1>
-			<p><?php esc_html_e( 'Claude works through everything that is still missing SEO data, one item at a time. Keep this tab open while it runs; press Stop at any time. Existing text is never overwritten here.', 'sox-seo' ); ?></p>
+			<p><?php esc_html_e( 'Claude works through everything that is still missing SEO data. Start runs one item at a time while this tab is open; press Stop at any time. "Run in background at half price" sends everything at once as a batch: it costs half as much, results arrive within the hour (at most a day) and are saved by themselves. Existing text is never overwritten here.', 'sox-seo' ); ?></p>
 
 			<div class="sox-seo-cards">
 				<?php if ( $meta_ok ) : ?>
@@ -613,7 +684,7 @@ class Sox_SEO_Admin {
 						printf( esc_html__( '%s published items have no meta description.', 'sox-seo' ), '<strong>' . esc_html( number_format_i18n( Sox_SEO_Automation::remaining( 'meta' ) ) ) . '</strong>' );
 						?>
 					</p>
-					<p><button type="button" class="button button-primary sox-seo-bulk-start"><?php esc_html_e( 'Start', 'sox-seo' ); ?></button> <span class="sox-seo-status"></span></p>
+					<?php self::bulk_buttons( 'meta' ); ?>
 					<ol class="sox-seo-log"></ol>
 				</div>
 				<?php endif; ?>
@@ -639,7 +710,7 @@ class Sox_SEO_Admin {
 						printf( esc_html__( '%s pages have not been reviewed yet.', 'sox-seo' ), '<strong>' . esc_html( number_format_i18n( Sox_SEO_Automation::unrefined_query( 1 )->found_posts ) ) . '</strong>' );
 						?>
 					</p>
-					<p><button type="button" class="button button-primary sox-seo-bulk-start"><?php esc_html_e( 'Start', 'sox-seo' ); ?></button> <span class="sox-seo-status"></span></p>
+					<?php self::bulk_buttons( 'refine' ); ?>
 					<ol class="sox-seo-log"></ol>
 				</div>
 				<?php endif; ?>
@@ -654,7 +725,7 @@ class Sox_SEO_Admin {
 						printf( esc_html__( '%s products have no short description.', 'sox-seo' ), '<strong>' . esc_html( number_format_i18n( Sox_SEO_Automation::remaining( 'product_copy' ) ) ) . '</strong>' );
 						?>
 					</p>
-					<p><button type="button" class="button button-primary sox-seo-bulk-start"><?php esc_html_e( 'Start', 'sox-seo' ); ?></button> <span class="sox-seo-status"></span></p>
+					<?php self::bulk_buttons( 'product_copy' ); ?>
 					<ol class="sox-seo-log"></ol>
 				</div>
 				<?php endif; ?>
@@ -675,7 +746,7 @@ class Sox_SEO_Admin {
 						printf( esc_html__( '%s pages have none in this language.', 'sox-seo' ), '<strong>' . esc_html( number_format_i18n( Sox_SEO_Lang::missing_query( $lang, 1 )->found_posts ) ) . '</strong>' );
 						?>
 					</p>
-					<p><button type="button" class="button button-primary sox-seo-bulk-start"><?php esc_html_e( 'Start', 'sox-seo' ); ?></button> <span class="sox-seo-status"></span></p>
+					<?php self::bulk_buttons( 'lang_meta', $lang ); ?>
 					<ol class="sox-seo-log"></ol>
 				</div>
 				<?php endforeach; ?>
@@ -690,9 +761,24 @@ class Sox_SEO_Admin {
 						printf( esc_html__( '%s categories have no introduction.', 'sox-seo' ), '<strong>' . esc_html( number_format_i18n( count( Sox_SEO_Automation::terms_without_copy( 500 ) ) ) ) . '</strong>' );
 						?>
 					</p>
-					<p><button type="button" class="button button-primary sox-seo-bulk-start"><?php esc_html_e( 'Start', 'sox-seo' ); ?></button> <span class="sox-seo-status"></span></p>
+					<?php self::bulk_buttons( 'term_copy' ); ?>
 					<ol class="sox-seo-log"></ol>
 				</div>
+
+				<?php if ( Sox_SEO_Meta::is_native() && taxonomy_exists( 'product_cat' ) ) : ?>
+				<div class="sox-seo-card" data-task="category_page">
+					<h2><?php esc_html_e( 'Category pages', 'sox-seo' ); ?></h2>
+					<p><?php esc_html_e( 'Claude writes a heading for each product category and a short buying guide with common questions, shown under the products. The questions are marked up for Google. Categories that already have text are left alone.', 'sox-seo' ); ?></p>
+					<p class="sox-seo-count">
+						<?php
+						/* translators: %s: number of categories */
+						printf( esc_html__( '%s categories have no page text.', 'sox-seo' ), '<strong>' . esc_html( number_format_i18n( count( Sox_SEO_Automation::terms_without_page_text( 1000 ) ) ) ) . '</strong>' );
+						?>
+					</p>
+					<?php self::bulk_buttons( 'category_page' ); ?>
+					<ol class="sox-seo-log"></ol>
+				</div>
+				<?php endif; ?>
 
 				<div class="sox-seo-card" data-task="alt">
 					<h2><?php esc_html_e( 'Image alt text', 'sox-seo' ); ?></h2>
@@ -703,7 +789,7 @@ class Sox_SEO_Admin {
 						printf( esc_html__( '%s images have no alt text.', 'sox-seo' ), '<strong>' . esc_html( number_format_i18n( Sox_SEO_Automation::remaining( 'alt' ) ) ) . '</strong>' );
 						?>
 					</p>
-					<p><button type="button" class="button button-primary sox-seo-bulk-start"><?php esc_html_e( 'Start', 'sox-seo' ); ?></button> <span class="sox-seo-status"></span></p>
+					<?php self::bulk_buttons( 'alt' ); ?>
 					<ol class="sox-seo-log"></ol>
 				</div>
 			</div>
@@ -1114,6 +1200,10 @@ class Sox_SEO_Admin {
 					<p><label for="sox-seo-field-bottom"><?php esc_html_e( 'Text below the list', 'sox-seo' ); ?></label><br />
 					<textarea id="sox-seo-field-bottom" name="sox_seo[bottom]" rows="8"><?php echo esc_textarea( Sox_SEO_Meta::get_term( $term->term_id, 'bottom' ) ); ?></textarea><br />
 					<span class="description"><?php esc_html_e( 'Buying advice, comparisons and common questions, shown under the products on the first page. HTML is allowed.', 'sox-seo' ); ?></span></p>
+					<input type="hidden" id="sox-seo-field-faq" name="sox_seo[faq_json]" value="" />
+					<?php if ( $has_key && 'product_cat' === $term->taxonomy ) : ?>
+						<p><button type="button" class="button sox-seo-category-page"><?php esc_html_e( 'Write heading and page text with Claude', 'sox-seo' ); ?></button> <span class="sox-seo-status sox-seo-category-page-status" role="status"></span></p>
+					<?php endif; ?>
 					<input type="hidden" id="sox-seo-field-focus_keyword" name="sox_seo[focus_keyword]" value="<?php echo esc_attr( Sox_SEO_Meta::get_term( $term->term_id, 'focus_keyword' ) ); ?>" />
 					<?php foreach ( Sox_SEO_Lang::languages() as $lang => $language ) : ?>
 					<fieldset class="sox-seo-lang" data-lang="<?php echo esc_attr( $lang ); ?>" data-kind="term" data-id="<?php echo esc_attr( (string) $term->term_id ); ?>">
@@ -1173,6 +1263,23 @@ class Sox_SEO_Admin {
 		Sox_SEO_Meta::set_term( $term_id, 'heading', isset( $input['heading'] ) ? sanitize_text_field( $input['heading'] ) : '' );
 		$bottom = isset( $input['bottom'] ) ? (string) $input['bottom'] : '';
 		Sox_SEO_Meta::set_term( $term_id, 'bottom', current_user_can( 'unfiltered_html' ) ? $bottom : wp_kses_post( $bottom ) );
+		// Questions written by Claude with the text: marked up as FAQ.
+		$faqs = isset( $input['faq_json'] ) ? json_decode( (string) $input['faq_json'], true ) : null;
+		if ( is_array( $faqs ) ) {
+			$clean = array();
+			foreach ( $faqs as $faq ) {
+				if ( ! empty( $faq['question'] ) && ! empty( $faq['answer'] ) ) {
+					$clean[] = array(
+						'question' => sanitize_text_field( $faq['question'] ),
+						'answer'   => sanitize_text_field( $faq['answer'] ),
+					);
+				}
+			}
+			update_term_meta( $term_id, '_sox_seo_faq', $clean );
+		}
+		if ( '' === trim( $bottom ) ) {
+			delete_term_meta( $term_id, '_sox_seo_faq' );
+		}
 		self::save_lang_fields( 'term', $term_id, $input );
 	}
 
@@ -1204,7 +1311,7 @@ class Sox_SEO_Admin {
 		if ( 'sox_seo' !== $column ) {
 			return;
 		}
-		$analysis = Sox_SEO_Analyzer::analyze( $post_id );
+		$analysis = Sox_SEO_Analyzer::cached( $post_id );
 		echo self::score_badge( $analysis['score'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 	}
 }

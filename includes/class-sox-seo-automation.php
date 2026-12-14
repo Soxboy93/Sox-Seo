@@ -16,7 +16,6 @@ class Sox_SEO_Automation {
 
 	public static function init() {
 		add_action( 'transition_post_status', array( __CLASS__, 'on_publish' ), 10, 3 );
-		add_action( 'sox_seo_generate_meta', array( __CLASS__, 'generate_meta' ) );
 		add_action( self::CRON_HOOK, array( __CLASS__, 'autopilot' ) );
 		add_filter( 'posts_where', array( __CLASS__, 'where_empty_excerpt' ), 10, 2 );
 
@@ -52,8 +51,10 @@ class Sox_SEO_Automation {
 		if ( ! in_array( $post->post_type, Sox_SEO_Meta::post_types(), true ) || ! Sox_SEO_Meta::is_supported( 'post' ) ) {
 			return;
 		}
-		// Runs after the editor has finished saving its own SEO fields.
-		wp_schedule_single_event( time() + 20, 'sox_seo_generate_meta', array( (int) $post->ID ) );
+		// Queued, so a large import cannot fire hundreds of paid calls at
+		// once. The queue runs a minute later, after the editor has saved
+		// its own SEO fields.
+		Sox_SEO_Queue::add( 'meta', (int) $post->ID );
 	}
 
 	/**
@@ -71,8 +72,13 @@ class Sox_SEO_Automation {
 			return null;
 		}
 		$meta = Sox_SEO_AI::post_meta( $post_id );
+		if ( ! is_wp_error( $meta ) && ( '' === $meta['description'] || '' === $meta['title'] ) ) {
+			$meta = new WP_Error( 'sox_seo_empty', __( 'Claude returned no title or description.', 'sox-seo' ) );
+		}
 		if ( is_wp_error( $meta ) ) {
-			update_post_meta( $post_id, '_sox_seo_ai_error', $meta->get_error_message() );
+			if ( 'sox_seo_captured' !== $meta->get_error_code() ) {
+				update_post_meta( $post_id, '_sox_seo_ai_error', $meta->get_error_message() );
+			}
 			return $meta;
 		}
 		Sox_SEO_AI::apply_post_meta( $post_id, $meta );
@@ -161,6 +167,9 @@ class Sox_SEO_Automation {
 		if ( is_wp_error( $copy ) ) {
 			return $copy;
 		}
+		if ( '' === trim( wp_strip_all_tags( (string) $copy['short_description'] ) ) ) {
+			return new WP_Error( 'sox_seo_empty', __( 'Claude returned no description.', 'sox-seo' ) );
+		}
 		$result = Sox_SEO_AI::apply_product_copy( $post_id, $copy['short_description'], '' );
 		return is_wp_error( $result ) ? $result : $copy['short_description'];
 	}
@@ -246,6 +255,67 @@ class Sox_SEO_Automation {
 	}
 
 	/**
+	 * Product categories that have no text below their product list yet.
+	 *
+	 * @param int   $limit   Max IDs.
+	 * @param int[] $exclude IDs to skip.
+	 * @return int[]
+	 */
+	public static function terms_without_page_text( $limit = 1, array $exclude = array() ) {
+		if ( ! taxonomy_exists( 'product_cat' ) ) {
+			return array();
+		}
+		$ids = get_terms(
+			array(
+				'taxonomy'   => 'product_cat',
+				'hide_empty' => true,
+				'exclude'    => $exclude,
+				'fields'     => 'ids',
+				'orderby'    => 'count',
+				'order'      => 'DESC',
+				'meta_query' => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+					array(
+						'key'     => Sox_SEO_Meta::key( 'bottom' ),
+						'compare' => 'NOT EXISTS',
+					),
+				),
+			)
+		);
+		$out = array();
+		foreach ( is_wp_error( $ids ) ? array() : $ids as $id ) {
+			$term = get_term( (int) $id );
+			if ( $term && ! is_wp_error( $term ) && 'uncategorized' !== $term->slug ) {
+				$out[] = (int) $id;
+				if ( count( $out ) >= $limit ) {
+					break;
+				}
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Use one item of today's AI allowance, shared by autopilot and the
+	 * queue of publish and upload jobs.
+	 *
+	 * @return bool False when today's limit is used up.
+	 */
+	public static function take_budget() {
+		$today = gmdate( 'Y-m-d' );
+		$count = get_option( self::COUNT_OPTION, array() );
+		$count = ( is_array( $count ) && isset( $count['day'] ) && $count['day'] === $today ) ? $count : array(
+			'day'  => $today,
+			'done' => 0,
+		);
+		if ( $count['done'] >= (int) Sox_SEO_Options::get( 'autopilot_daily_limit' ) ) {
+			return false;
+		}
+		$count['done']++;
+		update_option( self::COUNT_OPTION, $count, false );
+		return true;
+	}
+
+	/**
 	 * Count of items still missing data, for the bulk screen.
 	 *
 	 * @param string $task meta|alt|product_copy.
@@ -298,36 +368,29 @@ class Sox_SEO_Automation {
 		if ( ! Sox_SEO_Options::get( 'autopilot' ) || '' === Sox_SEO_Options::api_key() ) {
 			return;
 		}
-		$today = gmdate( 'Y-m-d' );
-		$count = get_option( self::COUNT_OPTION, array() );
-		$count = ( is_array( $count ) && isset( $count['day'] ) && $count['day'] === $today ) ? $count : array(
-			'day'  => $today,
-			'done' => 0,
-		);
-		$limit = (int) Sox_SEO_Options::get( 'autopilot_daily_limit' );
-		$tried = (array) get_transient( 'sox_seo_autopilot_failed' );
+		if ( get_transient( 'sox_seo_autopilot_lock' ) ) {
+			return;
+		}
+		set_transient( 'sox_seo_autopilot_lock', 1, 15 * MINUTE_IN_SECONDS );
+		$tried = array_map( 'intval', (array) get_transient( 'sox_seo_autopilot_failed' ) );
 
-		for ( $i = 0; $i < self::ITEMS_PER_RUN && $count['done'] < $limit; $i++ ) {
-			$failed_id = 0;
-			$ids       = Sox_SEO_Meta::is_supported( 'post' ) ? self::missing_meta( 1, array_map( 'intval', $tried ) ) : array();
-			if ( $ids ) {
-				$result    = self::generate_meta( $ids[0] );
-				$failed_id = is_wp_error( $result ) ? $ids[0] : 0;
-			} else {
-				$ids = Sox_SEO_Images::missing_alt( 1, array_map( 'intval', $tried ) );
-				if ( ! $ids ) {
-					break; // Nothing left to do.
-				}
-				$result    = Sox_SEO_Images::generate( $ids[0] );
-				$failed_id = is_wp_error( $result ) ? $ids[0] : 0;
+		for ( $i = 0; $i < self::ITEMS_PER_RUN; $i++ ) {
+			$task = 'meta';
+			$ids  = Sox_SEO_Meta::is_supported( 'post' ) ? self::missing_meta( 1, $tried ) : array();
+			if ( ! $ids ) {
+				$task = 'alt';
+				$ids  = Sox_SEO_Images::missing_alt( 1, $tried );
 			}
-			$count['done']++;
-			if ( $failed_id ) {
+			if ( ! $ids || ! self::take_budget() ) {
+				break; // Nothing left to do, or today's limit is used up.
+			}
+			$result = Sox_SEO_Tasks::run( $task, $ids[0] );
+			if ( $result['error'] ) {
 				// Do not retry a failing item every hour.
-				$tried[] = $failed_id;
+				$tried[] = (int) $ids[0];
 				set_transient( 'sox_seo_autopilot_failed', array_slice( $tried, -200 ), DAY_IN_SECONDS );
 			}
 		}
-		update_option( self::COUNT_OPTION, $count, false );
+		delete_transient( 'sox_seo_autopilot_lock' );
 	}
 }

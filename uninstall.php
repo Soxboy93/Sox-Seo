@@ -11,8 +11,16 @@ defined( 'WP_UNINSTALL_PLUGIN' ) || exit;
 
 global $wpdb;
 
-foreach ( array( 'sox_seo_options', 'sox_seo_api_key', 'sox_seo_usage', 'sox_seo_db_version', 'sox_seo_autopilot_count', 'sox_seo_gsc_key', 'sox_seo_link_audit', 'sox_seo_indexnow_key', 'sox_seo_gsc_history', 'sox_seo_speed' ) as $sox_seo_option ) {
+foreach ( array( 'sox_seo_options', 'sox_seo_api_key', 'sox_seo_usage', 'sox_seo_db_version', 'sox_seo_autopilot_count', 'sox_seo_gsc_key', 'sox_seo_link_audit', 'sox_seo_indexnow_key', 'sox_seo_gsc_history', 'sox_seo_speed', 'sox_seo_queue', 'sox_seo_batches', 'sox_seo_index', 'sox_seo_index_queue', 'sox_seo_index_started', 'sox_seo_rank', 'sox_seo_video_info', 'sox_seo_auto_redirects', 'sox_seo_sitekit_user' ) as $sox_seo_option ) {
 	delete_option( $sox_seo_option );
+}
+// Monthly usage counters.
+$wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE 'sox\\_seo\\_u\\_%'" ); // phpcs:ignore WordPress.DB
+foreach ( array( 'sox_seo_llms_txt', 'sox_seo_knowledge', 'sox_seo_gsc_page_queries', 'sox_seo_dashboard' ) as $sox_seo_transient ) {
+	delete_transient( $sox_seo_transient );
+}
+foreach ( array( 'sox_seo_queue_run', 'sox_seo_batch_poll', 'sox_seo_index_scan', 'sox_seo_index_step', 'sox_seo_rank_update', 'sox_seo_video_fetch', 'sox_seo_daily' ) as $sox_seo_hook ) {
+	wp_clear_scheduled_hook( $sox_seo_hook );
 }
 delete_transient( 'sox_seo_autopilot_failed' );
 delete_transient( 'sox_seo_gsc_token' );

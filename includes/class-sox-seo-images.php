@@ -11,7 +11,6 @@ class Sox_SEO_Images {
 
 	public static function init() {
 		add_action( 'add_attachment', array( __CLASS__, 'on_upload' ) );
-		add_action( 'sox_seo_generate_alt', array( __CLASS__, 'generate' ) );
 
 		add_filter( 'wp_editor_set_quality', array( __CLASS__, 'quality' ) );
 		if ( Sox_SEO_Options::get( 'webp' ) ) {
@@ -92,7 +91,9 @@ class Sox_SEO_Images {
 		if ( ! wp_attachment_is_image( $attachment_id ) ) {
 			return;
 		}
-		wp_schedule_single_event( time() + 30, 'sox_seo_generate_alt', array( (int) $attachment_id ) );
+		// Queued with everything else, inside the daily limit: an import of
+		// hundreds of photos cannot fire hundreds of paid calls at once.
+		Sox_SEO_Queue::add( 'alt', (int) $attachment_id );
 	}
 
 	/**
@@ -110,7 +111,9 @@ class Sox_SEO_Images {
 		}
 		$alt = Sox_SEO_AI::alt_text( $attachment_id );
 		if ( is_wp_error( $alt ) ) {
-			update_post_meta( $attachment_id, '_sox_seo_alt_error', $alt->get_error_message() );
+			if ( 'sox_seo_captured' !== $alt->get_error_code() ) {
+				update_post_meta( $attachment_id, '_sox_seo_alt_error', $alt->get_error_message() );
+			}
 			return $alt;
 		}
 		update_post_meta( $attachment_id, '_wp_attachment_image_alt', wp_slash( $alt ) );

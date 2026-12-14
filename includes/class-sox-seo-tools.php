@@ -16,6 +16,12 @@ class Sox_SEO_Tools {
 		add_action( self::REPORT_HOOK, array( __CLASS__, 'send_report' ) );
 		add_action( 'sox_seo_gsc_snapshot', array( 'Sox_SEO_GSC', 'snapshot' ) );
 
+		// Checking the schedule reads the Search Console settings, which are
+		// not loaded on ordinary page views. Admin screens and cron are often
+		// enough to keep it in step.
+		if ( ! is_admin() && ! wp_doing_cron() ) {
+			return;
+		}
 		$snapshot = wp_next_scheduled( 'sox_seo_gsc_snapshot' );
 		if ( Sox_SEO_GSC::is_connected() && ! $snapshot ) {
 			wp_schedule_event( time() + 10 * MINUTE_IN_SECONDS, 'weekly', 'sox_seo_gsc_snapshot' );
@@ -428,6 +434,9 @@ class Sox_SEO_Tools {
 		$result['counts'] = array_fill_keys( array_keys( $labels ), 0 );
 		$result['labels'] = $labels;
 
+		// Posts, their meta and categories in a few queries instead of
+		// several per product.
+		_prime_post_caches( array_map( 'intval', $query->posts ), true, true );
 		foreach ( $query->posts as $id ) {
 			$product = wc_get_product( $id );
 			if ( ! $product ) {

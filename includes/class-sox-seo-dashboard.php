@@ -29,6 +29,8 @@ class Sox_SEO_Dashboard {
 			'sox-seo-bulk'      => __( 'Bulk AI', 'sox-seo' ),
 			'sox-seo-editor'    => __( 'Bulk Editor', 'sox-seo' ),
 			'sox-seo-search'    => __( 'Search', 'sox-seo' ),
+			'sox-seo-index'     => __( 'Index', 'sox-seo' ),
+			'sox-seo-rank'      => __( 'Rankings', 'sox-seo' ),
 			'sox-seo-links'     => __( 'Links', 'sox-seo' ),
 			'sox-seo-speed'     => __( 'Speed', 'sox-seo' ),
 			'sox-seo-products'  => __( 'Products', 'sox-seo' ),
@@ -111,19 +113,20 @@ class Sox_SEO_Dashboard {
 			)
 		);
 
+		// Posts and their meta in a few queries, not two per page.
+		_prime_post_caches( $ids, false, true );
+
 		$scores  = array();
 		$by_type = array();
 		$issues  = array();
 		foreach ( $ids as $id ) {
-			$analysis      = Sox_SEO_Analyzer::analyze( $id );
+			$analysis      = Sox_SEO_Analyzer::cached( $id );
 			$scores[ $id ] = $analysis['score'];
 			$type          = get_post_type( $id );
 			$by_type[ $type ][] = $analysis['score'];
-			foreach ( $analysis['checks'] as $check ) {
-				if ( 'good' !== $check['status'] ) {
-					$label            = preg_replace( '/\d+(?:[.,]\d+)?/', 'N', $check['label'] );
-					$issues[ $label ] = isset( $issues[ $label ] ) ? $issues[ $label ] + 1 : 1;
-				}
+			foreach ( $analysis['issues'] as $label ) {
+				$label            = preg_replace( '/\d+(?:[.,]\d+)?/', 'N', $label );
+				$issues[ $label ] = isset( $issues[ $label ] ) ? $issues[ $label ] + 1 : 1;
 			}
 		}
 		asort( $scores );
@@ -288,7 +291,28 @@ class Sox_SEO_Dashboard {
 							<div><strong><?php echo esc_html( number_format_i18n( $impressions ) ); ?></strong><span><?php esc_html_e( 'times shown', 'sox-seo' ); ?></span></div>
 							<div><strong><?php echo esc_html( $impressions ? number_format_i18n( $weighted / $impressions, 1 ) : '–' ); ?></strong><span><?php esc_html_e( 'average position', 'sox-seo' ); ?></span></div>
 						</div>
-						<p><a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=sox-seo-search' ) ); ?>"><?php esc_html_e( 'See pages and trends', 'sox-seo' ); ?></a></p>
+						<?php
+						$index = Sox_SEO_Index::summary();
+						$drops = Sox_SEO_Rank::drops();
+						?>
+						<?php if ( $index['checked'] ) : ?>
+							<p>
+								<?php
+								/* translators: 1: pages in Google, 2: pages checked */
+								printf( esc_html__( '%1$s of %2$s pages checked are in Google.', 'sox-seo' ), '<strong>' . esc_html( number_format_i18n( $index['indexed'] ) ) . '</strong>', esc_html( number_format_i18n( $index['checked'] ) ) );
+								?>
+								<a href="<?php echo esc_url( admin_url( 'admin.php?page=sox-seo-index' ) ); ?>"><?php esc_html_e( 'Index status', 'sox-seo' ); ?></a>
+							</p>
+						<?php endif; ?>
+						<?php foreach ( array_slice( $drops, 0, 3, true ) as $keyword => $drop ) : ?>
+							<p class="sox-seo-error">
+								<?php
+								/* translators: 1: search, 2: position before, 3: position now */
+								printf( esc_html__( '"%1$s" fell from position %2$s to %3$s this week.', 'sox-seo' ), esc_html( $keyword ), esc_html( number_format_i18n( $drop['before'], 1 ) ), esc_html( number_format_i18n( $drop['now'], 1 ) ) );
+								?>
+							</p>
+						<?php endforeach; ?>
+						<p><a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=sox-seo-search' ) ); ?>"><?php esc_html_e( 'See pages and trends', 'sox-seo' ); ?></a> <a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=sox-seo-rank' ) ); ?>"><?php esc_html_e( 'Rank tracker', 'sox-seo' ); ?></a></p>
 					<?php elseif ( is_wp_error( $pages ) ) : ?>
 						<p class="sox-seo-error"><?php echo esc_html( $pages->get_error_message() ); ?></p>
 					<?php else : ?>
@@ -302,6 +326,7 @@ class Sox_SEO_Dashboard {
 					<div class="sox-seo-figures">
 						<div><strong><?php echo esc_html( number_format_i18n( isset( $usage[ $month ] ) ? $usage[ $month ]['requests'] : 0 ) ); ?></strong><span><?php esc_html_e( 'requests', 'sox-seo' ); ?></span></div>
 						<div><strong><?php echo esc_html( isset( $usage[ $month ] ) ? number_format_i18n( ( $usage[ $month ]['input'] + $usage[ $month ]['output'] ) / 1000 ) . 'k' : '0' ); ?></strong><span><?php esc_html_e( 'tokens', 'sox-seo' ); ?></span></div>
+						<div><strong><?php echo esc_html( ! empty( $usage[ $month ]['cost'] ) ? '$' . number_format_i18n( $usage[ $month ]['cost'], 2 ) : '–' ); ?></strong><span><?php esc_html_e( 'estimated cost', 'sox-seo' ); ?></span></div>
 					</div>
 					<p class="sox-seo-muted"><?php echo esc_html( isset( $models[ $model ] ) ? strtok( $models[ $model ], '—' ) : $model ); ?></p>
 					<p><a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=sox-seo-settings' ) ); ?>"><?php esc_html_e( 'Model and automation', 'sox-seo' ); ?></a></p>
