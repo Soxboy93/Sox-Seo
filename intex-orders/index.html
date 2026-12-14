@@ -270,6 +270,7 @@ nav a{gap:8px;white-space:nowrap}nav svg{width:18px;height:18px;flex:none;fill:n
       <input class="grow" id="cq" type="search" placeholder="Search item #, description or size" aria-label="Search products">
       <select id="ccat" aria-label="Category"></select>
       <span class="seg"><label><input type="checkbox" id="conly"> Ordered only</label></span>
+      <button id="cAdd" class="pri" type="button">Add to order</button>
       <button id="cCopy" type="button">Copy order</button>
       <button id="cPdf" class="pri" type="button" hidden>PDF with photos</button>
       <button id="cCsv" type="button" hidden>Download CSV</button>
@@ -671,10 +672,10 @@ function coTotals(c,s){let n=0,pcs=0,val=0,cost=0,ctn=0,cbm=0;for(const[k,q]of O
 function coSum(c,s){const T=coTotals(c,s);$('#cTot').hidden=!c;if(c){const cm=coCom(c,T);$('#cTotV').textContent=money(T.val);$('#cComV').textContent=money(cm);$('#cGrand').textContent=money(T.val+cm);if(document.activeElement!==$('#cCom'))$('#cCom').value=c.com||'';$('#cComT').value=c.comT==='amt'?'amt':'pct';$('#cCom').disabled=$('#cComT').disabled=!canWrite}$('#cSum').innerHTML=c?`<b class="big">${money(T.val)}</b><span><b>${fn(T.pcs)}</b> pcs · <b>${fn(T.ctn)}</b> cartons · <b>${fn(+T.cbm.toFixed(2))}</b> m³ · <b>${T.n}</b> lines</span><span class="own">Season price ${money(T.cost)} · your extra ${money(T.val-T.cost)}</span>`:'<span>No customer order yet. Press “New customer order” to start one.</span>'}
 function renderCust(){const L=coList();if(!co(ui.co))ui.co=L[0]?.id||null;LS.set('co',ui.co);const c=co(ui.co),s=coSeason(c),SL=sorted();
   opts($('#cSel'),L,ui.co,L.length?null:'None yet');opts($('#cSeason'),SL,s?.id,SL.length?null:'No seasons yet');
-  for(const id of['cRen','cDel','cCopy','cCsv','cPdf','cSeason'])$('#'+id).disabled=!c||(!canWrite&&id!=='cCopy'&&id!=='cCsv'&&id!=='cPdf');$('#cNew').disabled=!canWrite||!SL.length;
+  for(const id of['cRen','cDel','cAdd','cCopy','cCsv','cPdf','cSeason'])$('#'+id).disabled=!c||(!canWrite&&id!=='cCopy'&&id!=='cCsv'&&id!=='cPdf');$('#cNew').disabled=!canWrite||!SL.length;
   const cl=catList(s);if(ui.cc&&!cl.includes(ui.cc))ui.cc='';
   $('#ccat').innerHTML='<option value="">All categories</option>'+cl.map(k=>`<option value="${h(k)}"${k===ui.cc?' selected':''}>${h(k)}</option>`).join('');
-  coSum(c,s);$('#cNote').textContent=c&&s?`Prices here are ${s.name}’s price list plus ${fn(coPct())}%, rounded to the cent. This list is separate from your own order to Intex and does not change your stock.`:'';
+  coSum(c,s);$('#cNote').textContent=c&&s?`Prices here are ${s.name}’s price list plus ${fn(coPct())}%, rounded to the cent. “Add to order” puts these quantities into your own ${s.name} order at the season price, without the ${fn(coPct())}%.${c.added?.at&&season(c.added.season)?` Added to your ${season(c.added.season).name} order on ${new Date(c.added.at).toLocaleDateString(undefined,{day:'numeric',month:'short'})}; press it again after changes to add only the difference.`:''}`:'';
   if(busyIn('#cT')){dirty.cT=1;return}const tb=$('#cT tbody');
   if(!c){tb.innerHTML=`<tr><td colspan="7" class="empty">${SL.length?'No customer order yet.':'Create a season and import its price list first.'}</td></tr>`;return}
   const its=itemsOf(s),keys=new Set([...Object.keys(its),...Object.keys(c.lines||{}).filter(k=>c.lines[k]>0)]);
@@ -700,6 +701,15 @@ $('#cNew').addEventListener('click',async()=>{const name=await askText('New cust
   S.cos.push({...d,id});ui.co=id;ui.conly=false;$('#conly').checked=false;await replace('corders/'+id,d);renderCust();toast(`Order for ${d.name} created at season price + ${fn(coPct())}%.`)});
 $('#cRen').addEventListener('click',async()=>{const c=co(ui.co);if(!c)return;const name=await askText('Rename customer order','Customer name',c.name||'');if(!name)return;c.name=String(name).trim().slice(0,80);patch('corders/'+c.id,{name:c.name,updated:Date.now()});renderCust()});
 $('#cDel').addEventListener('click',async()=>{const c=co(ui.co);if(!c)return;const T=coTotals(c,coSeason(c));if(!await ask(`Delete the order for ${c.name}?`,`${T.n} lines, ${money(T.val)}. This cannot be undone.`,'Delete'))return;S.cos=S.cos.filter(x=>x.id!==c.id);ui.co=null;await remove('corders/'+c.id);renderCust();toast('Customer order deleted.')});
+$('#cAdd').addEventListener('click',async()=>{const c=co(ui.co),s=coSeason(c);if(!c||!s||!canWrite)return;
+  if(s.status!=='draft')return toast(`Your ${s.name} order is ${STAT[s.status]||'locked'}. Set it back to Draft in the Order tab to add to it.`);
+  const prev=c.added?.season===s.id?c.added.lines||{}:{},again=Object.values(prev).some(q=>q>0),d={},snap={};let n=0,pcs=0,val=0;
+  for(const k of new Set([...Object.keys(c.lines||{}),...Object.keys(prev)])){const q=c.lines?.[k]||0,x=q-(prev[k]||0);snap[k]=q;if(x){d[k]=x;n++;pcs+=x;val+=x*priceOf(s,k)}}
+  if(!n)return toast(again?`Already in your ${s.name} order — nothing has changed since.`:'This order has no lines yet.');
+  if(!await ask(again?`Update your ${s.name} order with the changes?`:`Add ${c.name}’s order to your ${s.name} order?`,`${n} item${n>1?'s':''}, ${pcs>=0?'+':''}${fn(pcs)} pcs, ${val<0?'−':''}${money(Math.abs(val))} at the season price (no ${fn(coPct())}% extra). ${again?'Only what changed since you last added it is applied.':'Quantities are added on top of what is already in your order.'}`,again?'Update':'Add'))return;
+  const up={};for(const k in d)up[k]=Math.max(0,(s.lines?.[k]||0)+d[k]);
+  s.lines=merge(s.lines||{},up);patch('seasons/'+s.id,{lines:up,updated:Date.now()});
+  c.added={season:s.id,at:Date.now(),lines:snap};patch('corders/'+c.id,{added:c.added,updated:Date.now()});renderCust();toast(`${again?'Updated':'Added'}: ${n} item${n>1?'s':''}, ${pcs>=0?'+':''}${fn(pcs)} pcs in your ${s.name} order.`)});
 const CXH=['ITEM#','DESCRIPTION','SIZE','STD PACK','PRICE EACH','ORDER PCS','CARTONS','TOTAL','TOTAL CBM'];
 function coRows(c,s){return Object.entries(c?.lines||{}).filter(([,q])=>q>0).sort((a,b)=>cmpIn(s)(a[0],b[0])).map(([k,q])=>{const i=itemIn(s,k)||{},n=Math.ceil(q/ctnOf(s,k)),p=coPrice(c,s,k);return[k,nameOf(s,k),i.size||'',ctnOf(s,k),p.toFixed(2),q,n,(q*p).toFixed(2),(n*cbmOf(s,k)).toFixed(3)]})}
 const coFoot=(T,c)=>{const cm=coCom(c,T),r=[['TOTAL','','','','',T.pcs,T.ctn,T.val.toFixed(2),T.cbm.toFixed(3)]];if(cm>0)r.push(['HOME TOYS COMMISSION'+(c.comT==='amt'?'':` ${fn(+c.com)}%`),'','','','','','',cm.toFixed(2),''],['TOTAL WITH COMMISSION','','','','','','',(T.val+cm).toFixed(2),'']);return r};
