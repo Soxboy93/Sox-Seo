@@ -292,7 +292,8 @@ function intex_supply_rev() {
 }
 
 function intex_supply_encode( $data ) {
-	return json_encode( $data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION );
+	// Non-English letters are stored as \uXXXX codes so they survive any database character set.
+	return json_encode( $data, JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION );
 }
 
 /** Deep merge: objects merge key by key; everything else (numbers, text, lists, null) replaces. */
