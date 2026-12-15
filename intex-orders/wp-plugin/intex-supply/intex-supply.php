@@ -259,7 +259,10 @@ function intex_supply_app() {
 		'api'    => intex_supply_url( '/api' ),
 		'logout' => intex_supply_url( '/logout' ) . '?n=' . wp_create_nonce( 'intex_supply_out' ),
 		'who'    => $user->display_name,
+		'ai'     => '' !== intex_supply_ai_key(),
 	);
+	// On the website Claude is reached with the owner's own key, set in the Settings tab.
+	$html = str_replace( 'Open the page on claude.ai while signed in.', 'Add your Claude key in the Settings tab to use this.', $html );
 	$head = '<meta name="robots" content="noindex,nofollow"><script>window.__INTEX_SUPPLY='
 		. json_encode( $cfg, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES ) . ';' . $shim . '</script>';
 	$pos  = stripos( $html, '<head>' );
@@ -382,6 +385,13 @@ function intex_supply_api( $method ) {
 	$raw  = apply_filters( 'intex_supply_raw_body', null );
 	$raw  = is_string( $raw ) ? $raw : file_get_contents( 'php://input' );
 	$body = json_decode( (string) $raw );
+	$act  = isset( $_GET['a'] ) ? (string) $_GET['a'] : '';
+	if ( 'key' === $act ) {
+		intex_supply_save_key( $body );
+	}
+	if ( 'ai' === $act ) {
+		intex_supply_ai( $body );
+	}
 	if ( ! $body instanceof stdClass || ! isset( $body->op, $body->path ) ) {
 		intex_supply_json( array( 'error' => 'body' ), 400 );
 	}
@@ -390,6 +400,125 @@ function intex_supply_api( $method ) {
 		intex_supply_json( '{"rev":' . (int) $res['rev'] . ',"data":' . get_option( intex_supply_key( $body->path ), 'null' ) . '}' );
 	}
 	intex_supply_json( $res, $code );
+}
+
+/* ---------- Claude (stock scanner and typed instructions) ---------- */
+
+function intex_supply_ai_key() {
+	$k = get_option( 'intex_supply_ai_key', '' );
+	return is_string( $k ) ? $k : '';
+}
+
+/** Save or clear the owner's Claude API key. The key is never sent back to the browser. */
+function intex_supply_save_key( $body ) {
+	$key = $body instanceof stdClass && isset( $body->key ) && is_string( $body->key ) ? trim( $body->key ) : null;
+	if ( null === $key ) {
+		intex_supply_json( array( 'error' => 'body' ), 400 );
+	}
+	if ( '' === $key ) {
+		delete_option( 'intex_supply_ai_key' );
+		intex_supply_json( array( 'ai' => false ) );
+	}
+	if ( ! preg_match( '~^sk-ant-[A-Za-z0-9_-]{20,300}$~', $key ) ) {
+		intex_supply_json( array( 'error' => 'format' ), 400 );
+	}
+	update_option( 'intex_supply_ai_key', $key, false );
+	intex_supply_json( array( 'ai' => true ) );
+}
+
+/** One question to Claude: text plus optional photos in, Claude's text out. */
+function intex_supply_ai( $body ) {
+	$key = intex_supply_ai_key();
+	if ( '' === $key ) {
+		intex_supply_json( array( 'error' => 'no_key' ), 409 );
+	}
+	if ( ! $body instanceof stdClass || ! isset( $body->prompt ) || ! is_string( $body->prompt ) || '' === $body->prompt ) {
+		intex_supply_json( array( 'error' => 'body' ), 400 );
+	}
+	$content = array();
+	$images  = isset( $body->images ) && is_array( $body->images ) ? $body->images : array();
+	if ( count( $images ) > 4 ) {
+		intex_supply_json( array( 'error' => 'images' ), 400 );
+	}
+	foreach ( $images as $img ) {
+		$type = $img instanceof stdClass && isset( $img->type ) ? (string) $img->type : '';
+		$data = $img instanceof stdClass && isset( $img->data ) ? (string) $img->data : '';
+		if ( ! in_array( $type, array( 'image/jpeg', 'image/png', 'image/webp' ), true ) || '' === $data || ! preg_match( '~^[A-Za-z0-9+/]+=*$~', $data ) ) {
+			intex_supply_json( array( 'error' => 'images' ), 400 );
+		}
+		$content[] = array(
+			'type'   => 'image',
+			'source' => array( 'type' => 'base64', 'media_type' => $type, 'data' => $data ),
+		);
+	}
+	$content[] = array( 'type' => 'text', 'text' => $body->prompt );
+	$request   = array(
+		'model'         => 'claude-opus-5-5',
+		'max_tokens'    => 16000,
+		'output_config' => array( 'effort' => isset( $body->tier ) && 'complex' === $body->tier ? 'high' : 'medium' ),
+		'fallbacks'     => 'default',
+		'messages'      => array( array( 'role' => 'user', 'content' => $content ) ),
+	);
+	if ( function_exists( 'set_time_limit' ) ) {
+		@set_time_limit( 200 );
+	}
+	// Reading a photo can take over a minute; the site sits behind Cloudflare, which gives up on a
+	// silent connection after 100 seconds. Send a first byte now so it keeps waiting.
+	status_header( 200 );
+	header( 'Content-Type: application/json; charset=utf-8' );
+	header( 'X-Accel-Buffering: no' );
+	while ( ob_get_level() > 0 ) {
+		@ob_end_flush();
+	}
+	echo ' ';
+	flush();
+	$out = function ( $a ) {
+		echo json_encode( $a );
+		exit;
+	};
+	$res = wp_remote_post(
+		'https://api.anthropic.com/v1/messages',
+		array(
+			'timeout' => 170,
+			'headers' => array(
+				'Content-Type'      => 'application/json',
+				'x-api-key'         => $key,
+				'anthropic-version' => '2026-10-21',
+				'anthropic-beta'    => 'server-side-fallback-2026-07-01',
+			),
+			'body'    => json_encode( $request ),
+		)
+	);
+	if ( is_wp_error( $res ) ) {
+		$out( array( 'error' => 'unreachable' ) );
+	}
+	$code = (int) wp_remote_retrieve_response_code( $res );
+	$json = json_decode( (string) wp_remote_retrieve_body( $res ) );
+	if ( 401 === $code || 403 === $code ) {
+		$out( array( 'error' => 'bad_key' ) );
+	}
+	if ( 429 === $code || 529 === $code ) {
+		$out( array( 'error' => 'rate_limited' ) );
+	}
+	if ( 200 !== $code || ! $json instanceof stdClass || ! isset( $json->content ) || ! is_array( $json->content ) ) {
+		$why = $json instanceof stdClass && isset( $json->error->message ) ? substr( (string) $json->error->message, 0, 200 ) : '';
+		$out( array( 'error' => 'claude', 'status' => $code, 'message' => $why ) );
+	}
+	if ( isset( $json->stop_reason ) && 'refusal' === $json->stop_reason ) {
+		$out( array( 'error' => 'refused' ) );
+	}
+	$text = '';
+	foreach ( $json->content as $block ) {
+		if ( $block instanceof stdClass && isset( $block->type, $block->text ) && 'text' === $block->type ) {
+			$text .= $block->text;
+		}
+	}
+	$out(
+		array(
+			'text'      => $text,
+			'truncated' => isset( $json->stop_reason ) && 'max_tokens' === $json->stop_reason,
+		)
+	);
 }
 
 /**

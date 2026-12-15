@@ -46,7 +46,30 @@ var downloads={save:function(o){
   var a=document.createElement('a'),u=URL.createObjectURL(b);a.href=u;a.download=o.filename||'download';
   document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},30000);
   return Promise.resolve({status:'saved'})}};
-var caps={db:db,downloads:downloads,user:{can:function(){return Promise.resolve(true)}}};
+/* Claude, through the site, with the owner's own key */
+function b64(blob){return new Promise(function(ok,no){var r=new FileReader();r.onload=function(){ok({type:blob.type||'image/jpeg',data:String(r.result).split(',')[1]||''})};r.onerror=function(){no({code:'unreadable image'})};r.readAsDataURL(blob)})}
+function ask(input,o){o=o||{};
+  var prompt=typeof input==='string'?input:(input||[]).map(function(m){return m.content}).join('\n\n');
+  return Promise.all((o.images||[]).map(b64)).then(function(imgs){
+    return fetch(C.api+'?a=ai',{method:'POST',credentials:'same-origin',cache:'no-store',signal:o.signal,
+      headers:{'X-Intex-Supply':'1','Content-Type':'application/json'},body:JSON.stringify({prompt:prompt,images:imgs,tier:o.modelTier||'default'})})})
+  .then(function(r){return r.json().catch(function(){return{}}).then(function(j){
+    var e=j.error||'';
+    if(r.ok&&!e&&typeof j.text==='string')return j;
+    throw{code:r.status===401||r.status===403?'session_expired':e==='rate_limited'?'rate_limited':e==='refused'?'refused':
+      e==='bad_key'?'Claude key not accepted, check it in Settings':e==='no_key'?'no Claude key in Settings':
+      r.status===524||r.status===504?'took too long':'error '+r.status,message:j.message||e}})},
+    function(e){throw e&&e.name==='AbortError'?{code:'cancelled'}:e&&e.code?e:{code:'offline'}})}
+function loose(t){
+  t=String(t||'').trim().replace(/^```[a-z]*\s*/i,'').replace(/\s*```$/,'');
+  try{return JSON.parse(t)}catch(e){}
+  var a=t.search(/[{[]/),z=Math.max(t.lastIndexOf('}'),t.lastIndexOf(']'));
+  if(a>=0&&z>a){try{return JSON.parse(t.slice(a,z+1))}catch(e){}}
+  return t}
+function sample(input,o){return ask(input,o).then(function(j){if(o&&o.onText)o.onText({text:j.text,delta:j.text});return{text:j.text,truncated:!!j.truncated}})}
+sample.json=function(input,o){return ask(input,o).then(function(j){return loose(j.text)})};
+sample.limits=function(){return Promise.resolve({images:{maxCount:4}})};
+var caps={db:db,downloads:downloads,user:{can:function(){return Promise.resolve(true)}},sample:C.ai?sample:null};
 window.claude={use:function(n){return Promise.resolve(caps[n]||null)}};
 
 /* pick up changes made on another device */
@@ -58,5 +81,23 @@ document.addEventListener('DOMContentLoaded',function(){
   var p=document.createElement('p');p.className='muted';p.style.marginTop='24px';
   p.appendChild(document.createTextNode('Signed in as '+(C.who||'you')+'. '));
   var a=document.createElement('a');a.href=C.logout;a.textContent='Sign out';p.appendChild(a);
-  (s.querySelector('.wrap')||s).appendChild(p)});
+  var host=s.querySelector('.wrap')||s;
+  var box=document.createElement('div');box.style.cssText='margin-top:28px;max-width:560px;display:grid;gap:10px';
+  var h=document.createElement('h2');h.style.fontSize='20px';h.textContent='Claude key';
+  var d=document.createElement('p');d.className='muted';d.style.margin='0';
+  d.textContent='The handwritten stock scanner and the typed order instructions use Claude. On this website they need your own Anthropic API key (console.anthropic.com). Use is billed to that key, separately from a claude.ai subscription.';
+  var st=document.createElement('p');st.style.cssText='margin:0;font-weight:600';st.id='isKeyState';
+  st.textContent=C.ai?'A key is saved. Scanner and instructions are on.':'No key saved. Scanner and instructions are off.';
+  var row=document.createElement('div');row.style.cssText='display:flex;flex-wrap:wrap;gap:8px';
+  var inp=document.createElement('input');inp.type='password';inp.id='isKey';inp.autocomplete='off';inp.placeholder='sk-ant-…';inp.setAttribute('aria-label','Claude API key');inp.style.cssText='flex:1 1 240px;min-height:44px';
+  var sv=document.createElement('button');sv.type='button';sv.id='isKeySave';sv.className='pri';sv.textContent='Save key';
+  var rm=document.createElement('button');rm.type='button';rm.id='isKeyDel';rm.textContent='Remove key';rm.hidden=!C.ai;
+  function send(key){st.textContent='Saving…';
+    fetch(C.api+'?a=key',{method:'POST',credentials:'same-origin',headers:{'X-Intex-Supply':'1','Content-Type':'application/json'},body:JSON.stringify({key:key})})
+    .then(function(r){return r.json().then(function(j){if(!r.ok)throw j;return j})})
+    .then(function(){location.reload()},function(j){st.textContent=j&&j.error==='format'?'That does not look like an Anthropic key. It starts with sk-ant-':'Could not save the key. Try again.'})}
+  sv.onclick=function(){var k=inp.value.trim();if(!k){st.textContent='Paste the key first.';return}send(k)};
+  rm.onclick=function(){send('')};
+  row.appendChild(inp);row.appendChild(sv);row.appendChild(rm);box.appendChild(h);box.appendChild(d);box.appendChild(st);box.appendChild(row);host.appendChild(box);
+  host.appendChild(p)});
 })();
