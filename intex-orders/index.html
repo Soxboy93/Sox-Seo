@@ -65,7 +65,7 @@ table{border-collapse:collapse;width:100%}
 th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:start;vertical-align:middle}
 th{font-size:13px;color:var(--mute);font-weight:600;background:var(--soft);white-space:nowrap}
 .n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-td small{display:block;color:var(--mute);font-size:13px}
+td small{display:block;color:var(--mute);font-size:13px}td small.net{color:var(--ink,#0b1830);font-weight:600}
 .sku{font-weight:600;white-space:nowrap}.ph{display:inline-block;vertical-align:middle;width:48px;height:48px;min-height:0;padding:0;margin-inline-end:10px;border-radius:8px;overflow:hidden;background:#fff;border:1px solid var(--line);flex:none}.ph i{display:block;width:48px;height:48px;background:url(s/t.webp) no-repeat;background-size:960px auto}.ph.none{background:var(--soft);border-style:dashed}.sku small{display:inline-block;vertical-align:middle;margin-inline-start:6px}
 tr.has td{background:color-mix(in srgb,var(--aqua) 9%,transparent)}
 .qty{width:96px;text-align:right;font-variant-numeric:tabular-nums}
@@ -255,7 +255,7 @@ nav a{gap:8px;white-space:nowrap}nav svg{width:18px;height:18px;flex:none;fill:n
     <div class="sheet"><div class="scroll"><table id="oT">
       <thead><tr><th>Item #</th><th>Description</th><th class="n">Cost each</th><th class="n">In stock</th><th class="n" id="refH">Last season</th><th class="n">Suggested</th><th class="n">Order pcs</th><th class="n">Cartons</th><th class="n">Line total</th></tr></thead>
       <tbody></tbody></table></div></div>
-    <p class="muted">Prices, std packs and volumes come from the order season’s own price list; “was” shows the compared season’s price. Suggested = what you usually order (the average of your earlier seasons in which you bought the item, customer orders left out), minus your stock, rounded to full cartons. Add customer orders with their own “Add to order” button.</p>
+    <p class="muted">Prices, std packs and volumes come from the order season’s own price list; “was” shows the compared season’s price list price. Suggested = what you usually order (the average of your earlier seasons in which you bought the item, customer orders left out), minus your stock, rounded to full cartons. Add customer orders with their own “Add to order” button.</p>
   </section>
 
   <section id="v-customers" hidden>
@@ -293,6 +293,9 @@ nav a{gap:8px;white-space:nowrap}nav svg{width:18px;height:18px;flex:none;fill:n
       <label for="setPct"><b>Customer prices: extra on the season price list</b></label>
       <div class="tools" style="margin:0"><input id="setPct" class="pct" inputmode="decimal" aria-describedby="setPctH"><span>%</span></div>
       <p class="muted" id="setPctH" style="margin:0">Used only in the Customers tab. Your own order, the price lists and stock values always use the season price list as it is.</p>
+      <label for="setDisc" style="margin-top:8px"><b>Your Intex discount off the price list</b></label>
+      <div class="tools" style="margin:0"><input id="setDisc" class="pct" inputmode="decimal" aria-describedby="setDiscH"><span>%</span></div>
+      <p class="muted" id="setDiscH" style="margin:0">Shown as “net” under each cost and “was” price in the Order tab. 2027 incentive program: 2% T/T + 1% Intex routing + 2% e-business + 4% special = 9%. Set 0 to hide it.</p>
     </div>
   </section>
 
@@ -617,11 +620,11 @@ function renderOrder(){pickSeasons();LS.set('t',ui.t);LS.set('r',ui.r);const L=s
   const rows=[...keys].map(k=>({k,i:its[k]||null,cat:catKey(its[k])})).filter(o=>{
     if(ui.c&&o.cat!==ui.c)return false;if(ui.only&&!(t.lines?.[o.k]>0))return false;
     return !q||[o.k,nameOf(t,o.k),o.i?.size,o.i?.sizeIn,o.i?.suf].join(' ').toLowerCase().includes(q)}).sort((a,b)=>cmp(a.k,b.k));
-  let last='';tb.innerHTML=rows.map(o=>{const k=o.k,qv=t.lines?.[k]||0,c=ctnOf(t,k),so=SG[k],sg=so?.q||0,p=priceOf(t,k),rp=r&&(itemIn(r,k)||r.prices?.[k]!=null)?priceOf(r,k):null;
+  let last='';tb.innerHTML=rows.map(o=>{const k=o.k,qv=t.lines?.[k]||0,c=ctnOf(t,k),so=SG[k],sg=so?.q||0,p=priceOf(t,k),rpl=r&&plSrc(r),rp=rpl&&rpl.id!==plSrc(t)?.id&&S.pls[rpl.id]?.items?.[k]?S.pls[rpl.id].items[k].price||0:null;
     const head=o.cat!==last?`<tr class="cat"><td colspan="9">${h(o.cat)}${o.i?.pk?` <span class="pk">· ${h(o.i.pk)}</span>`:''}</td></tr>`:'';last=o.cat;
-    const was=rp!=null&&p&&Math.abs(rp-p)>0.004?`<small class="${rp<p?'up':'down'}">was ${money(rp)}</small>`:'';
+    const dp=discPct(),was=rp!=null&&p&&Math.abs(rp-p)>0.004?`<small class="${rp<p?'up':'down'}">was ${money(rp)}</small>${dp?`<small class="net">was net ${money(netOf(rp))}</small>`:''}`:'';
     return head+`<tr data-k="${h(k)}"${qv>0?' class="has"':''}><td class="sku">${ph(k)}${h(k)}${o.i?.suf?`<small>${h(o.i.suf)}</small>`:''}</td><td>${h(nameOf(t,k))}<small>${h(metaOf(o.i))}${fcTag(o.i)}</small></td>
-    <td class="n">${o.i||t.prices?.[k]!=null?money(p):'<span class="muted">—</span>'}${was}</td><td class="n">${fn(S.stock.qty[k]||0)}</td><td class="n">${fn(r?.lines?.[k]||0)}</td>
+    <td class="n">${o.i||t.prices?.[k]!=null?money(p)+(dp&&p?`<small class="net" title="Price list less your ${fn(dp)}% Intex discount">net ${money(netOf(p))}</small>`:''):'<span class="muted">—</span>'}${was}</td><td class="n">${fn(S.stock.qty[k]||0)}</td><td class="n">${fn(r?.lines?.[k]||0)}</td>
     <td class="n"${so?` title="${h(so.why)}"`:''}>${sg?`<button type="button" class="sug" data-s="${sg}"${lock?' disabled':''}>${fn(sg)}</button><small>${h(so.short)}</small>`:so?.tag?`<small>${h(so.tag)}</small>`:'<span class="muted">—</span>'}</td>
     <td class="n"><input class="qty" inputmode="numeric" aria-label="Order pieces for ${h(k)}" value="${qv||''}"${lock?' disabled':''}></td>
     <td class="n ct">${cartonTxt(qv,c)}</td><td class="n lt">${qv?money(qv*p):''}</td></tr>`}).join('')||`<tr><td colspan="9" class="empty">Nothing matches this filter.</td></tr>`}
@@ -664,8 +667,11 @@ $('#csvO').addEventListener('click',async()=>{const t=season(ui.t);if(!t||!dl)re
 const co=id=>S.cos.find(c=>c.id===id)||null;
 const coList=()=>[...S.cos].sort((a,b)=>(b.created||0)-(a.created||0));
 const coPct=()=>S.set.custPct==null?5:Math.max(0,+S.set.custPct||0);
+/* Intex incentive discount on the price list (2027: 2% T/T + 1% routing + 2% e-business + 4% special = 9%) */
+const discPct=()=>S.set.discPct==null?9:Math.min(50,Math.max(0,+S.set.discPct||0)),netOf=v=>Math.round(v*(100-discPct()))/100;
 const coCom=(c,T)=>{const v=Math.max(0,+c?.com||0);return c?.comT==='amt'?v:Math.round(T.val*v)/100};
-function renderSet(){const e=$('#setPct');if(document.activeElement!==e)e.value=coPct();e.disabled=!canWrite}
+function renderSet(){const e=$('#setPct');if(document.activeElement!==e)e.value=coPct();e.disabled=!canWrite;const d=$('#setDisc');if(document.activeElement!==d)d.value=discPct();d.disabled=!canWrite}
+$('#setDisc').addEventListener('change',e=>{const v=Math.min(50,Math.max(0,num(e.target.value)||0));e.target.value=v;S.set.discPct=v;patch('app/settings',{discPct:v});render();toast(v?`Net prices now show the price list less ${fn(v)}%.`:'Net prices are hidden.')});
 $('#setPct').addEventListener('change',e=>{const v=Math.min(500,Math.max(0,num(e.target.value)||0));e.target.value=v;S.set.custPct=v;patch('app/settings',{custPct:v});toast(`Customer prices are now the season price plus ${fn(v)}%.`)});
 const coSeason=c=>season(c?.season)||season(ui.t)||sorted()[0]||null;
 const coPrice=(c,s,k)=>Math.round((itemIn(s,k)?.price||0)*(100+coPct()))/100;
