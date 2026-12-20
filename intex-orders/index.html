@@ -255,7 +255,7 @@ nav a{gap:8px;white-space:nowrap}nav svg{width:18px;height:18px;flex:none;fill:n
     <div class="sheet"><div class="scroll"><table id="oT">
       <thead><tr><th>Item #</th><th>Description</th><th class="n">Cost each</th><th class="n">In stock</th><th class="n" id="refH">Last season</th><th class="n">Suggested</th><th class="n">Order pcs</th><th class="n">Cartons</th><th class="n">Line total</th></tr></thead>
       <tbody></tbody></table></div></div>
-    <p class="muted">Prices, std packs and volumes come from the order season’s own price list; “was” shows the compared season’s price. Suggested = what you usually order (your recent seasons, the newest counting most), adjusted for the trend, minus your stock, rounded to full cartons.</p>
+    <p class="muted">Prices, std packs and volumes come from the order season’s own price list; “was” shows the compared season’s price. Suggested = what you usually order (the average of your earlier seasons in which you bought the item, customer orders left out), minus your stock, rounded to full cartons. Add customer orders with their own “Add to order” button.</p>
   </section>
 
   <section id="v-customers" hidden>
@@ -440,13 +440,15 @@ const cmpIn=s=>(ka,kb)=>{const a=itemIn(s,ka),b=itemIn(s,kb),pa=a?.pos,pb=b?.pos
 function totals(s){let n=0,pcs=0,val=0,ctn=0,cbm=0,kg=0;if(s)for(const[k,q]of Object.entries(s.lines||{})){if(!(q>0))continue;const c=Math.ceil(q/ctnOf(s,k)),it=itemIn(s,k)||anyItem(k);n++;pcs+=q;val+=q*priceOf(s,k);ctn+=c;cbm+=c*cbmOf(s,k);kg+=c*(it?.kg||0)}return{n,pcs,val,ctn,cbm,kg}}
 const catList=s=>{const its=itemsOf(s),m=new Set();for(const k of Object.keys(its).sort(cmpIn(s)))m.add(catKey(its[k]));return[...m]};
 const allCats=()=>{const m=new Set();for(const p of Object.values(S.pls))for(const i of Object.values(p.items||{}))m.add(i.cat||'Other');return[...m].sort()};
-/* ---------- smart suggestions: usual order (recent seasons weighted) x trend - stock, in full cartons ---------- */
+/* ---------- smart suggestions: usual order (average of the earlier seasons you bought it) - stock, in full cartons ---------- */
 const STYLE={careful:.85,usual:1,grow:1.15};
-function smart(t){const out={map:{},H:[]};if(!t)return out;const ty=sYear(t),H=sorted().filter(s=>s.id!==t.id&&sYear(s)<=ty&&Object.values(s.lines||{}).some(q=>q>0)).slice(0,4);out.H=H;if(!H.length)return out;
-  const RU=ui.sgRule||null,lowP=(RU?.lowPct||30)/100,f=(STYLE[ui.sgStyle]||1)*(RU?.scale||1),its=itemsOf(t),hasPL=Object.keys(its).length>0,stockKnown=Object.values(S.stock.qty||{}).some(v=>v>0),W=[3,2,1,1];
-  const keys=new Set(H.flatMap(s=>Object.keys(s.lines||{}).filter(k=>s.lines[k]>0)));
-  for(const k of keys){let qs=H.map(s=>s.lines?.[k]||0);qs=qs.slice(0,qs.findLastIndex(q=>q>0)+1);
-    let sw=0,sq=0;qs.forEach((q,i)=>{sw+=W[i];sq+=q*W[i]});const usual=sq/sw,st0=S.stock.qty[k]||0,st=RU?.ignoreStock?0:st0,always=H.every(s=>s.lines?.[k]>0),cat=String((its[k]||anyItem(k))?.cat||'Other').toLowerCase(),
+/* a season's own quantities: its lines minus any O/A marked as a customer's order */
+const ownLines=s=>{const L={...(s.lines||{})};for(const o of Object.values(s.oas||{}))if(o.cust)for(const[k,q]of Object.entries(o.lines||{}))L[k]=Math.max(0,(L[k]||0)-q);return L};
+function smart(t){const out={map:{},H:[]};if(!t)return out;const ty=sYear(t),OWN=new Map(),H=sorted().filter(s=>{if(s.id===t.id||sYear(s)>=ty||(s.status==='draft'&&!Object.keys(s.oas||{}).length))return false;const L=ownLines(s);OWN.set(s.id,L);return Object.values(L).some(q=>q>0)}).slice(0,4);out.H=H;if(!H.length)return out;
+  const RU=ui.sgRule||null,lowP=(RU?.lowPct||30)/100,f=(STYLE[ui.sgStyle]||1)*(RU?.scale||1),its=itemsOf(t),hasPL=Object.keys(its).length>0;
+  const keys=new Set(H.flatMap(s=>{const L=OWN.get(s.id);return Object.keys(L).filter(k=>L[k]>0)}));
+  for(const k of keys){let qs=H.map(s=>OWN.get(s.id)[k]||0);qs=qs.slice(0,qs.findLastIndex(q=>q>0)+1);
+    const bought=qs.filter(q=>q>0),usual=bought.reduce((a,b)=>a+b,0)/bought.length,st0=S.stock.qty[k]||0,st=RU?.ignoreStock?0:st0,always=H.every(s=>OWN.get(s.id)[k]>0),cat=String((its[k]||anyItem(k))?.cat||'Other').toLowerCase(),
       inG=g=>(!g.always||always)&&(!g.stock||g.stock==='any'||(g.stock==='out'?st0<=0:g.stock==='low'?st0>0&&st0<usual*lowP:st0>0))&&(!g.cats?.length||g.cats.some(x=>x.toLowerCase()===cat))&&(!g.skus?.length||g.skus.includes(k)),
       left=RU&&((RU.groups?.length&&!RU.groups.some(inG))||RU.excludeSkus?.includes(k)||RU.excludeCats?.some(x=>x.toLowerCase()===cat)),c=ctnOf(t,k),o={q:0,usual:Math.round(usual),st,tag:'',why:'',short:''};
     const hist=qs.map((q,i)=>`${H[i].name}: ${fn(q)}`).join(', ');
@@ -454,9 +456,8 @@ function smart(t){const out={map:{},H:[]};if(!t)return out;const ty=sYear(t),H=s
     else if(left)o.tag='Left out by your instruction';
     else if(qs.length>=3&&!qs[0]&&!qs[1])o.tag='You stopped ordering it';
     else{let want=usual*f;const notes=[];
-      if(qs[0]>0&&qs[1]>0){const r=qs[0]/qs[1];if(r>=1.2){want*=1.1;notes.push('rising, +10%')}else if(r<=.8){want*=.9;notes.push('falling, −10%')}}
       if(!qs[0])notes.push('skipped last season');
-      if(stockKnown&&st===0&&qs[0]>0){want*=1.1;notes.push('sold out, +10%')}
+      if(bought.length<qs.length)notes.push(`average of the ${bought.length} season${bought.length>1?'s':''} you bought it`);
       if(f!==1)notes.push(`${f>1?'+':'−'}${Math.abs(Math.round((f-1)*100))}% by your style or instruction`);if(RU?.ignoreStock&&st0)notes.push('stock ignored as you asked');
       const need=want-st;o.q=need>=c*.5?Math.max(1,Math.round(need/c))*c:0;if(!o.q)o.tag=st>0?'Stock covers it':'';
       o.short=`usual ${fn(o.usual)}${st?` − ${fn(st)} stock`:''}`;o.why=`You usually order ${fn(o.usual)} (${hist})${notes.length?' · '+notes.join(' · '):''} · ${fn(st)} in stock · ${fn(c)} per carton`}
@@ -642,7 +643,7 @@ $('#stSel').addEventListener('change',e=>{const t=season(ui.t);if(!t)return;cons
   merge(t,p);patch('seasons/'+t.id,p);flush('seasons/'+t.id);renderOrder();toast(v==='draft'?'Back to draft: quantities unlocked.':`Marked ${STAT[v]}. Prices are frozen for this order.`)});
 $('#delO').addEventListener('click',()=>{const t=season(ui.t);if(!t)return toast('Pick a season first.');ordersDlg(t)});
 $('#sgStyle').addEventListener('change',e=>{ui.sgStyle=e.target.value;LS.set('sgStyle',ui.sgStyle);renderOrder()});$('#sgRep').addEventListener('change',e=>{ui.sgRep=e.target.checked;LS.set('sgRep',ui.sgRep);renderOrder()});$('#sgFull').addEventListener('change',e=>{ui.sgFull=e.target.checked;LS.set('sgFull',ui.sgFull);renderOrder()});
-$('#sgHow').addEventListener('click',()=>form('How the suggestion is worked out',`<ol style="margin:0;padding-inline-start:20px;display:grid;gap:8px"><li><b>What you usually get.</b> Your last seasons’ orders of the item are averaged, the newest season counting three times, the one before twice, older ones once.</li><li><b>Trend.</b> If the last order was 20% or more above the one before, 10% is added; 20% or more below, 10% is taken off.</li><li><b>Stock.</b> What you have in stock is subtracted. If you ordered it last season and have none left, 10% is added because it sold out.</li><li><b>Cartons.</b> The result is rounded to full cartons of this season’s pack.</li><li><b>Left out.</b> Items you have not ordered for two seasons, items missing from this season’s price list, and items your stock already covers get no suggestion. New items with no history are yours to decide.</li></ol><p class="muted" style="margin:0">Hover or tap a suggested number to see its reasoning. Careful and Grow shift every suggestion by 15%.</p>`,'OK'));
+$('#sgHow').addEventListener('click',()=>form('How the suggestion is worked out',`<ol style="margin:0;padding-inline-start:20px;display:grid;gap:8px"><li><b>What you usually get.</b> Your orders of the item in up to four earlier seasons are averaged, counting only the seasons you bought it. A season counts once its orders are imported or it is marked sent, confirmed or received; drafts and this season’s own year are left out, and so is any O/A you marked as a customer’s order (Orders button).</li><li><b>Stock.</b> What you have in stock is subtracted.</li><li><b>Cartons.</b> The result is rounded to full cartons of this season’s pack.</li><li><b>Left out.</b> Items you have not ordered for two seasons, items missing from this season’s price list, and items your stock already covers get no suggestion. New items with no history are yours to decide.</li></ol><p class="muted" style="margin:0">Hover or tap a suggested number to see its reasoning. Careful and Grow shift every suggestion by 15%.</p>`,'OK'));
 $('#fillSug').addEventListener('click',async()=>{const t=season(ui.t);if(!t||t.status!=='draft')return toast('Pick a draft season first.');
   const P=smartPlan(t),add=P.add,n=P.n;if(!n)return toast('Nothing to fill: every suggested line already has a quantity.');
   if(!await ask(P.repl?`Replace the order with ${n} suggested lines?`:`Fill ${n} empty lines with suggestions?`,`${fn(P.pcs)} pcs, ${money(P.val)}, ${fn(+P.load.toFixed(2))} container${P.load>1?'s':''}, based on ${P.SG.H.map(x=>x.name).join(', ')} and your stock. ${P.repl?`The ${fn(P.had)} lines now in ${t.name} are removed first.`:'Lines you already typed stay as they are.'}`,P.repl?'Replace':'Fill'))return;
@@ -1088,10 +1089,11 @@ async function saveSeason(s,d){for(const k of['lines','prices','names','packs','
 function ordersDlg(s){if(!s)return;const T=totals(s),oas=Object.entries(s.oas||{}),tracked={};for(const[,o]of oas)for(const[k,q]of Object.entries(o.lines||{}))tracked[k]=(tracked[k]||0)+q;
   const other=Object.entries(s.lines||{}).filter(([k,q])=>q>(tracked[k]||0)).length;
   form(`Orders in ${s.name}`,`<p class="muted" style="margin:0">${T.n?`${fn(T.n)} lines · ${fn(T.pcs)} pcs · ${money(T.val)}`:'This season has no order lines.'}</p>
-    ${oas.map(([k,o])=>{const n=Object.keys(o.lines||{}).length,p=Object.values(o.lines||{}).reduce((a,b)=>a+b,0);return`<div class="orow"><div><b>${h(oaLabel(o,k))}</b><small>${h([o.po&&'P/O '+o.po,o.date,`${fn(n)} lines`,`${fn(p)} pcs`,o.file&&o.file!==oaLabel(o,k)?o.file:'',o.imported?'imported '+new Date(o.imported).toLocaleDateString():''].filter(Boolean).join(' · '))}</small></div><button type="button" data-oa="${h(k)}">Delete</button></div>`}).join('')}
+    ${oas.map(([k,o])=>{const n=Object.keys(o.lines||{}).length,p=Object.values(o.lines||{}).reduce((a,b)=>a+b,0);return`<div class="orow"><div><b>${h(oaLabel(o,k))}</b><small>${h([o.po&&'P/O '+o.po,o.date,`${fn(n)} lines`,`${fn(p)} pcs`,o.file&&o.file!==oaLabel(o,k)?o.file:'',o.imported?'imported '+new Date(o.imported).toLocaleDateString():'',o.cust?'customer’s order: not counted in your usual':''].filter(Boolean).join(' · '))}</small></div><button type="button" data-cu="${h(k)}" aria-pressed="${o.cust?'true':'false'}" title="A customer’s order is kept in the season but left out of your usual quantities">${o.cust?'Count as mine':'Customer’s order'}</button><button type="button" data-oa="${h(k)}">Delete</button></div>`}).join('')}
     ${other&&oas.length?`<div class="orow"><div><b>Other lines</b><small>${fn(other)} lines typed in or imported before files were tracked</small></div></div>`:''}
     ${T.n||oas.length?`<div class="orow"><div><b>Whole order</b><small>Removes every order line of ${h(s.name)}. The season and its price list stay.</small></div><button type="button" data-all="1">Delete all</button></div>`:''}`,'Done');
-  $('#dform').onclick=async e=>{const b=e.target.closest('[data-oa],[data-all]');if(!b)return;$('#dform').onclick=null;$('#dlg').close();
+  $('#dform').onclick=async e=>{const c=e.target.closest('[data-cu]');if(c){const k=c.dataset.cu,o=s.oas?.[k];if(!o)return;o.cust=!o.cust;patch('seasons/'+s.id,{oas:{[k]:{cust:o.cust}},updated:Date.now()});toast(o.cust?`${oaLabel(o,k)} is now a customer’s order: left out of your usual.`:`${oaLabel(o,k)} counts as your own order again.`);render();ordersDlg(season(s.id));return}
+    const b=e.target.closest('[data-oa],[data-all]');if(!b)return;$('#dform').onclick=null;$('#dlg').close();
     if(b.dataset.all){if(await ask(`Delete the whole order of ${s.name}?`,`${fn(T.n)} lines (${fn(T.pcs)} pcs, ${money(T.val)}) are removed for good. The season and its price list stay.`,'Delete order')){const d=clone(s);delete d.id;for(const k of['lines','prices','names','packs','oas'])d[k]={};d.updated=Date.now();await saveSeason(s,d);toast(`${s.name}: order deleted.`)}else ordersDlg(s);return}
     const k=b.dataset.oa,o=s.oas[k],lab=oaLabel(o,k);
     if(await ask(`Delete ${lab} from ${s.name}?`,`Its ${fn(Object.keys(o.lines||{}).length)} lines are taken out of the season’s order. Other orders in the season stay.`,'Delete')){const d=dropOrder(s,k);if(d){await saveSeason(s,d);toast(`${lab} deleted from ${s.name}.`)}}
