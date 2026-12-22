@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: Intex Supply Orders
- * Description: Private ordering page at /supply/order/ with its own login. Only one account (the first administrator to sign in there) can open it. Data is kept in this site's database. Undo: deactivate the plugin.
- * Version: 1.0.0
+ * Description: Private ordering page at /supply/order/ with its own login. The first administrator to sign in there owns it and can add salesperson accounts, which see invoices, customers and wholesale prices but never costs. Data is kept in this site's database. Undo: deactivate the plugin.
+ * Version: 1.1.0
  * Requires PHP: 7.4
  */
 
@@ -11,6 +11,7 @@ defined( 'ABSPATH' ) || exit;
 const INTEX_SUPPLY_SLUG   = 'supply/order';
 const INTEX_SUPPLY_PREFIX = 'intex_supply_d_';
 const INTEX_SUPPLY_MAX    = 2097152; // bytes per saved document
+const INTEX_SUPPLY_AI_DAY = 400;     // Claude calls a day for each salesperson (a scanned page uses 2)
 
 add_action( 'init', 'intex_supply_route', 1 );
 
@@ -20,13 +21,30 @@ function intex_supply_owner() {
 	return (int) get_option( 'intex_supply_owner', 0 );
 }
 
-function intex_supply_allowed( $user = null ) {
+/** Account ids of the salespeople the owner added. */
+function intex_supply_sellers() {
+	$l = get_option( 'intex_supply_sellers', array() );
+	return is_array( $l ) ? array_values( array_filter( array_map( 'intval', $l ) ) ) : array();
+}
+
+/** 'owner', 'seller' or '' (may not open the page). */
+function intex_supply_role( $user = null ) {
 	$user = $user ? $user : wp_get_current_user();
 	if ( ! $user || ! $user->exists() ) {
-		return false;
+		return '';
 	}
 	$owner = intex_supply_owner();
-	return $owner > 0 && (int) $user->ID === $owner;
+	if ( $owner <= 0 ) {
+		return '';
+	}
+	if ( (int) $user->ID === $owner ) {
+		return 'owner';
+	}
+	return in_array( (int) $user->ID, intex_supply_sellers(), true ) ? 'seller' : '';
+}
+
+function intex_supply_allowed( $user = null ) {
+	return '' !== intex_supply_role( $user );
 }
 
 /** Until the page has an owner, an administrator may take it. */
@@ -255,14 +273,20 @@ function intex_supply_app() {
 		exit;
 	}
 	$user = wp_get_current_user();
+	$role = intex_supply_role( $user );
 	$cfg  = array(
 		'api'    => intex_supply_url( '/api' ),
 		'logout' => intex_supply_url( '/logout' ) . '?n=' . wp_create_nonce( 'intex_supply_out' ),
 		'who'    => $user->display_name,
+		'role'   => $role,
 		'ai'     => '' !== intex_supply_ai_key(),
 	);
 	// On the website Claude is reached with the owner's own key, set in the Settings tab.
 	$html = str_replace( 'Open the page on claude.ai while signed in.', 'Add your Claude key in the Settings tab to use this.', $html );
+	if ( 'owner' !== $role ) {
+		// The page's own text about the owner's discount and markup is not sent to a salesperson.
+		$html = preg_replace( array( '~/\*own\*/.*?/\*/own\*/~s', '~<!--own-->.*?<!--/own-->~s' ), array( '0', '' ), $html );
+	}
 	$head = '<meta name="robots" content="noindex,nofollow"><script>window.__INTEX_SUPPLY='
 		. json_encode( $cfg, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES ) . ';' . $shim . '</script>';
 	$pos  = stripos( $html, '<head>' );
@@ -313,7 +337,68 @@ function intex_supply_merge( $a, $b ) {
 	return $a;
 }
 
-function intex_supply_all() {
+/**
+ * What a salesperson may see of one document: customers, invoices, wholesale prices and what the scanner
+ * learned as they are; price lists and seasons without any price; nothing at all of the rest.
+ */
+function intex_supply_seller_doc( $path, $json ) {
+	$c = substr( $path, 0, (int) strpos( $path, '/' ) );
+	if ( 'learn/main' === $path || in_array( $c, array( 'customers', 'invoices', 'wholesale' ), true ) ) {
+		return $json;
+	}
+	$pick = function ( $o, $keys ) {
+		$r = new stdClass();
+		foreach ( $keys as $k ) {
+			if ( $o instanceof stdClass && isset( $o->$k ) && is_scalar( $o->$k ) ) {
+				$r->$k = $o->$k;
+			}
+		}
+		return $r;
+	};
+	if ( 'app/settings' !== $path && 'seasons' !== $c && 'pricelists' !== $c ) {
+		return null;
+	}
+	$d = json_decode( $json );
+	if ( 'app/settings' === $path ) {
+		return intex_supply_encode( $pick( $d, array( 'currency', 'sell' ) ) );
+	}
+	if ( 'seasons' === $c ) {
+		return intex_supply_encode( $pick( $d, array( 'name', 'status', 'created' ) ) );
+	}
+	$out        = new stdClass();
+	$out->items = new stdClass();
+	if ( $d instanceof stdClass && isset( $d->items ) && $d->items instanceof stdClass ) {
+		foreach ( get_object_vars( $d->items ) as $k => $i ) {
+			$k              = (string) $k;
+			$out->items->$k = $pick( $i, array( 'name', 'size', 'cat', 'ctn', 'pos' ) );
+		}
+	}
+	return intex_supply_encode( $out );
+}
+
+/** Why a salesperson may not make this write, or '' when it is allowed. */
+function intex_supply_seller_denied( $op, $path ) {
+	if ( ! is_string( $path ) || ! intex_supply_valid_path( $path ) ) {
+		return 'path';
+	}
+	list( $c, $id ) = explode( '/', $path );
+	if ( 'learn/main' === $path || 'invoices' === $c ) {
+		return 'delete' === $op ? 'owner_only' : '';
+	}
+	if ( 'customers' !== $c ) {
+		return 'owner_only';
+	}
+	if ( 'delete' === $op ) {
+		foreach ( get_object_vars( json_decode( intex_supply_all() ) ) as $p => $d ) {
+			if ( 0 === strpos( $p, 'invoices/' ) && isset( $d->cust ) && $d->cust === $id ) {
+				return 'has_invoices';
+			}
+		}
+	}
+	return '';
+}
+
+function intex_supply_all( $seller = false ) {
 	global $wpdb;
 	$rows = $wpdb->get_results(
 		$wpdb->prepare( "SELECT option_name, option_value FROM {$wpdb->options} WHERE option_name LIKE %s", $wpdb->esc_like( INTEX_SUPPLY_PREFIX ) . '%' )
@@ -322,7 +407,10 @@ function intex_supply_all() {
 	foreach ( (array) $rows as $r ) {
 		$path = str_replace( '__', '/', substr( $r->option_name, strlen( INTEX_SUPPLY_PREFIX ) ) );
 		if ( intex_supply_valid_path( $path ) && '' !== (string) $r->option_value ) {
-			$out[] = json_encode( $path ) . ':' . $r->option_value;
+			$val = $seller ? intex_supply_seller_doc( $path, $r->option_value ) : $r->option_value;
+			if ( null !== $val && false !== $val ) {
+				$out[] = json_encode( $path ) . ':' . $val;
+			}
 		}
 	}
 	return '{' . implode( ',', $out ) . '}';
@@ -365,7 +453,8 @@ function intex_supply_write( $op, $path, $data ) {
 }
 
 function intex_supply_api( $method ) {
-	if ( ! intex_supply_allowed() ) {
+	$role = intex_supply_role();
+	if ( '' === $role ) {
 		intex_supply_json( array( 'error' => 'auth' ), 401 );
 	}
 	// A custom header cannot be sent by another website's page, which blocks forged requests.
@@ -377,7 +466,7 @@ function intex_supply_api( $method ) {
 		if ( isset( $_GET['rev'] ) && (string) $rev === (string) $_GET['rev'] ) {
 			intex_supply_json( array( 'rev' => $rev ) );
 		}
-		intex_supply_json( '{"rev":' . $rev . ',"docs":' . intex_supply_all() . '}' );
+		intex_supply_json( '{"rev":' . $rev . ',"docs":' . intex_supply_all( 'owner' !== $role ) . '}' );
 	}
 	if ( 'POST' !== $method ) {
 		intex_supply_json( array( 'error' => 'method' ), 405 );
@@ -386,14 +475,40 @@ function intex_supply_api( $method ) {
 	$raw  = is_string( $raw ) ? $raw : file_get_contents( 'php://input' );
 	$body = json_decode( (string) $raw );
 	$act  = isset( $_GET['a'] ) ? (string) $_GET['a'] : '';
+	if ( 'owner' !== $role && ( 'key' === $act || 'sellers' === $act ) ) {
+		intex_supply_json( array( 'error' => 'owner_only' ), 409 );
+	}
+	if ( 'sellers' === $act ) {
+		intex_supply_sellers_api( $body );
+	}
 	if ( 'key' === $act ) {
 		intex_supply_save_key( $body );
 	}
 	if ( 'ai' === $act ) {
+		if ( 'owner' !== $role ) {
+			// Scans are billed to the owner's key: a day's limit for each salesperson.
+			$day = 'intex_supply_ai_' . get_current_user_id() . '_' . gmdate( 'Ymd' );
+			$n   = (int) get_transient( $day );
+			if ( $n >= INTEX_SUPPLY_AI_DAY ) {
+				intex_supply_json( array( 'error' => 'rate_limited' ), 429 );
+			}
+			set_transient( $day, $n + 1, DAY_IN_SECONDS );
+		}
 		intex_supply_ai( $body );
 	}
 	if ( ! $body instanceof stdClass || ! isset( $body->op, $body->path ) ) {
 		intex_supply_json( array( 'error' => 'body' ), 400 );
+	}
+	if ( 'owner' !== $role ) {
+		$no = intex_supply_seller_denied( (string) $body->op, $body->path );
+		if ( '' !== $no ) {
+			intex_supply_json( array( 'error' => $no ), 409 );
+		}
+		// Who first saved an invoice is recorded by the site, not by the browser.
+		if ( 0 === strpos( $body->path, 'invoices/' ) && isset( $body->data ) && $body->data instanceof stdClass ) {
+			$old            = json_decode( (string) get_option( intex_supply_key( $body->path ), '' ) );
+			$body->data->by = $old instanceof stdClass ? ( isset( $old->by ) ? $old->by : '' ) : wp_get_current_user()->display_name;
+		}
 	}
 	list( $code, $res ) = intex_supply_write( (string) $body->op, $body->path, isset( $body->data ) ? $body->data : null );
 	if ( 200 === $code && 'delete' !== $body->op ) {
@@ -402,7 +517,71 @@ function intex_supply_api( $method ) {
 	intex_supply_json( $res, $code );
 }
 
-/* ---------- Claude (stock scanner and typed instructions) ---------- */
+/* ---------- salespeople ---------- */
+
+/** Owner only: list, add or remove salesperson accounts. Answers with the current list. */
+function intex_supply_sellers_api( $body ) {
+	$list = intex_supply_sellers();
+	$do   = $body instanceof stdClass && isset( $body->do ) ? (string) $body->do : 'list';
+	$str  = function ( $k ) use ( $body ) {
+		return isset( $body->$k ) && is_string( $body->$k ) ? trim( $body->$k ) : '';
+	};
+	if ( 'add' === $do ) {
+		$login = $str( 'login' );
+		$name  = $str( 'name' );
+		$pass  = isset( $body->pass ) && is_string( $body->pass ) ? $body->pass : '';
+		if ( '' === $name || ! preg_match( '~^[A-Za-z0-9._-]{3,40}$~', $login ) ) {
+			intex_supply_json( array( 'error' => 'login' ), 400 );
+		}
+		if ( strlen( $pass ) < 8 ) {
+			intex_supply_json( array( 'error' => 'short' ), 400 );
+		}
+		// Only a brand new account: an existing one is never taken over or given a new password.
+		if ( username_exists( $login ) ) {
+			intex_supply_json( array( 'error' => 'taken' ), 400 );
+		}
+		$id = wp_insert_user(
+			array(
+				'user_login'   => $login,
+				'user_pass'    => $pass,
+				'display_name' => sanitize_text_field( $name ),
+				'role'         => 'subscriber',
+			)
+		);
+		if ( is_wp_error( $id ) ) {
+			intex_supply_json( array( 'error' => 'failed' ), 400 );
+		}
+		update_user_meta( (int) $id, 'intex_supply_seller', 1 );
+		$list[] = (int) $id;
+		update_option( 'intex_supply_sellers', $list, false );
+	} elseif ( 'pass' === $do || 'remove' === $do ) {
+		$id = isset( $body->id ) ? (int) $body->id : 0;
+		if ( ! in_array( $id, $list, true ) || ! get_user_meta( $id, 'intex_supply_seller', true ) ) {
+			intex_supply_json( array( 'error' => 'unknown' ), 400 );
+		}
+		if ( 'remove' === $do ) {
+			$list = array_values( array_diff( $list, array( $id ) ) );
+			update_option( 'intex_supply_sellers', $list, false );
+		} else {
+			$pass = isset( $body->pass ) && is_string( $body->pass ) ? $body->pass : '';
+			if ( strlen( $pass ) < 8 ) {
+				intex_supply_json( array( 'error' => 'short' ), 400 );
+			}
+			wp_set_password( $pass, $id );
+		}
+		WP_Session_Tokens::get_instance( $id )->destroy_all();
+	}
+	$out = array();
+	foreach ( $list as $id ) {
+		$u = get_userdata( $id );
+		if ( $u ) {
+			$out[] = array( 'id' => $id, 'login' => $u->user_login, 'name' => $u->display_name );
+		}
+	}
+	intex_supply_json( array( 'sellers' => $out ) );
+}
+
+/* ---------- Claude (scanners and typed instructions) ---------- */
 
 function intex_supply_ai_key() {
 	$k = get_option( 'intex_supply_ai_key', '' );
@@ -437,7 +616,7 @@ function intex_supply_ai( $body ) {
 	}
 	$content = array();
 	$images  = isset( $body->images ) && is_array( $body->images ) ? $body->images : array();
-	if ( count( $images ) > 4 ) {
+	if ( count( $images ) > 6 ) {
 		intex_supply_json( array( 'error' => 'images' ), 400 );
 	}
 	foreach ( $images as $img ) {
