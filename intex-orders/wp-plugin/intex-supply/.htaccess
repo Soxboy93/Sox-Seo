@@ -1,0 +1,10 @@
+# app.html is only served through the signed-in page, never by its own address.
+<IfModule mod_rewrite.c>
+RewriteEngine On
+RewriteRule ^app\.html - [F,L,NC]
+</IfModule>
+<Files "app.html">
+<IfModule mod_authz_core.c>
+Require all denied
+</IfModule>
+</Files>
