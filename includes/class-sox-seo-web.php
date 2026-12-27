@@ -97,7 +97,7 @@ class Sox_SEO_Web {
 		$searches = 0;
 		foreach ( $content as $block ) {
 			$type = isset( $block['type'] ) ? $block['type'] : '';
-			if ( 'server_tool_use' === $type ) {
+			if ( 'server_tool_use' === $type && isset( $block['name'] ) && 'web_search' === $block['name'] ) {
 				$searches++;
 			} elseif ( 'web_search_tool_result' === $type && isset( $block['content'] ) && is_array( $block['content'] ) && isset( $block['content'][0] ) ) {
 				foreach ( $block['content'] as $result ) {

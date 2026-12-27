@@ -371,6 +371,7 @@ class Sox_SEO_Visibility {
 
 		$all  = self::answers();
 		$key  = md5( $prompt );
+		$answer['cited'] = self::cited( $answer['cited'], $answer['results'], $text, $recommended );
 		$prev = isset( $all[ $key ]['history'] ) ? $all[ $key ]['history'] : array();
 		$row  = array(
 			'prompt'      => $prompt,
@@ -391,6 +392,48 @@ class Sox_SEO_Visibility {
 		$keep = array_flip( array_map( 'md5', self::prompts() ) );
 		update_option( self::ANSWERS, array_intersect_key( $all, $keep ), false );
 		return $row;
+	}
+
+	/**
+	 * Sources the answer relied on. Web search with result filtering often
+	 * returns no inline citations, so a source also counts when the answer
+	 * names its site or recommends it.
+	 *
+	 * @param array  $cited       Inline citations, url => title.
+	 * @param array  $results     Every search result, url => title.
+	 * @param string $text        Answer.
+	 * @param array  $recommended Recommended shops.
+	 * @return array url => title
+	 */
+	private static function cited( array $cited, array $results, $text, array $recommended ) {
+		$text  = mb_strtolower( $text );
+		$hosts = array();
+		foreach ( $recommended as $row ) {
+			if ( $row['url'] ) {
+				$hosts[ Sox_SEO_Web::host( $row['url'] ) ] = true;
+			}
+		}
+		foreach ( $results as $url => $title ) {
+			$host = Sox_SEO_Web::host( $url );
+			$name = preg_replace( '/^(jo|ar|en|m)\./', '', $host );
+			$base = strtok( $name, '.' );
+			if ( isset( $hosts[ $host ] ) || false !== mb_strpos( $text, $name ) || ( mb_strlen( $base ) >= 5 && false !== mb_strpos( $text, $base ) ) ) {
+				$cited[ $url ] = $title;
+			}
+		}
+		return $cited;
+	}
+
+	/**
+	 * Work out citations again for saved answers (after an update).
+	 */
+	public static function recount() {
+		$all = self::answers();
+		foreach ( $all as &$row ) {
+			$row['cited_urls'] = self::cited( $row['cited_urls'], isset( $row['sources'] ) ? $row['sources'] : array(), $row['answer'], $row['recommended'] );
+		}
+		unset( $row );
+		update_option( self::ANSWERS, $all, false );
 	}
 
 	/**
