@@ -30,7 +30,7 @@ class Sox_SEO_Web {
 			'name'     => 'web_search',
 			'max_uses' => max( 1, min( 10, (int) $searches ) ),
 		);
-		$location = self::location();
+		$location = get_option( 'sox_seo_web_noloc' ) ? null : self::location();
 		if ( $location ) {
 			$tool['user_location'] = $location;
 		}
@@ -53,6 +53,13 @@ class Sox_SEO_Web {
 		$content = array();
 		for ( $round = 0; $round < 4; $round++ ) {
 			$message = Sox_SEO_Anthropic::send( $body );
+			// Web search does not take every country as a location. The
+			// question names the country anyway, so search without it.
+			if ( is_wp_error( $message ) && isset( $body['tools'][0]['user_location'] ) && 'sox_seo_api_400' === $message->get_error_code() && preg_match( '/country|location/i', $message->get_error_message() ) ) {
+				update_option( 'sox_seo_web_noloc', 1, false );
+				unset( $body['tools'][0]['user_location'] );
+				$message = Sox_SEO_Anthropic::send( $body );
+			}
 			if ( is_wp_error( $message ) ) {
 				return $message;
 			}

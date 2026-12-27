@@ -11,7 +11,7 @@ defined( 'WP_UNINSTALL_PLUGIN' ) || exit;
 
 global $wpdb;
 
-foreach ( array( 'sox_seo_options', 'sox_seo_api_key', 'sox_seo_usage', 'sox_seo_db_version', 'sox_seo_autopilot_count', 'sox_seo_gsc_key', 'sox_seo_link_audit', 'sox_seo_indexnow_key', 'sox_seo_gsc_history', 'sox_seo_speed', 'sox_seo_queue', 'sox_seo_batches', 'sox_seo_index', 'sox_seo_index_queue', 'sox_seo_index_started', 'sox_seo_rank', 'sox_seo_video_info', 'sox_seo_auto_redirects', 'sox_seo_sitekit_user', 'sox_seo_geo', 'sox_seo_ai_answers', 'sox_seo_seed_checks', 'sox_seo_listicles', 'sox_seo_press_outlets', 'sox_seo_geo_queue', 'sox_seo_geo_errors', 'sox_seo_topic_map', 'sox_seo_schema_check', 'sox_seo_wiki_ok' ) as $sox_seo_option ) {
+foreach ( array( 'sox_seo_options', 'sox_seo_api_key', 'sox_seo_usage', 'sox_seo_db_version', 'sox_seo_autopilot_count', 'sox_seo_gsc_key', 'sox_seo_link_audit', 'sox_seo_indexnow_key', 'sox_seo_gsc_history', 'sox_seo_speed', 'sox_seo_queue', 'sox_seo_batches', 'sox_seo_index', 'sox_seo_index_queue', 'sox_seo_index_started', 'sox_seo_rank', 'sox_seo_video_info', 'sox_seo_auto_redirects', 'sox_seo_sitekit_user', 'sox_seo_geo', 'sox_seo_ai_answers', 'sox_seo_seed_checks', 'sox_seo_listicles', 'sox_seo_press_outlets', 'sox_seo_geo_queue', 'sox_seo_geo_errors', 'sox_seo_topic_map', 'sox_seo_schema_check', 'sox_seo_wiki_ok', 'sox_seo_web_noloc' ) as $sox_seo_option ) {
 	delete_option( $sox_seo_option );
 }
 // Monthly usage counters.
