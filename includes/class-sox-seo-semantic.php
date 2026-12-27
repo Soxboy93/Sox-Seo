@@ -135,7 +135,7 @@ class Sox_SEO_Semantic {
 		$ask .= "3. new_passages: for questions marked missing or partial that the page text or the shop facts DO answer (delivery, payment, returns, warranty), write a self-contained answer of 30 to 70 words. Never answer from general knowledge or guesses.\n";
 		$ask .= "4. gaps: facts shoppers need that neither the page nor the shop facts give, for the owner to add (for example: exact dimensions, capacity, what is in the box). Short phrases.\n";
 		$ask .= "5. triples: up to 20 facts the page states, as subject - predicate - object (\"Intex 26700 Prism Frame pool\" - \"water capacity\" - \"6,503 litres\"). Only facts stated on the page. Set about_product true when the subject is the product this page sells.\n";
-		$ask .= "6. main_entity and entities: what the page is about and the brands, product types, places and organisations it mentions, with a schema.org type (Product, Brand, Organization, Place, Thing). Give the English or Arabic Wikipedia URL only when you are sure the article exists; otherwise an empty string.\n\n";
+		$ask .= "6. main_entity and entities: what the page is about and the brands, product types, places and organisations it mentions, with a schema.org type (Product, Brand, Organization, Place, Thing). For general topics and places, give the English or Arabic Wikipedia URL only when you are sure that exact article is about this thing; otherwise an empty string. Leave it empty for brands, companies and products.\n\n";
 		$ask .= Sox_SEO_AI::post_context( $post, 24000 );
 
 		$data = Sox_SEO_Anthropic::json(
@@ -214,10 +214,16 @@ class Sox_SEO_Semantic {
 		}
 
 		$entity   = static function ( $row ) use ( $clean ) {
+			$type = preg_replace( '/[^A-Za-z]/', '', (string) $row['type'] );
+			// Company and brand names collide often ("Intex" on Wikipedia is
+			// an unrelated electronics maker), so only general topics and
+			// places get a Wikipedia link. The shop's own brand is linked from
+			// the official pages set on the AI Search screen.
+			$generic = ! in_array( $type, array( 'Brand', 'Organization', 'Corporation', 'Person', 'Product' ), true );
 			return array(
 				'name'      => $clean( $row['name'] ),
-				'type'      => preg_replace( '/[^A-Za-z]/', '', (string) $row['type'] ),
-				'wikipedia' => self::wikipedia( (string) $row['wikipedia'] ),
+				'type'      => $type,
+				'wikipedia' => $generic ? self::wikipedia( (string) $row['wikipedia'] ) : '',
 			);
 		};
 		$entities = array();
