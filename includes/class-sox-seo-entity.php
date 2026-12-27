@@ -394,6 +394,24 @@ class Sox_SEO_Entity {
 			$row['issues'][] = array( 'bad', __( 'No structured data found.', 'sox-seo' ) );
 			return $row;
 		}
+		// Nodes with the same @id describe one thing, wherever they are
+		// printed; search engines merge them, so check them merged.
+		$merged = array();
+		foreach ( $nodes as $node ) {
+			$id = isset( $node['@id'] ) && is_string( $node['@id'] ) ? $node['@id'] : '';
+			if ( '' === $id ) {
+				$merged[] = $node;
+				continue;
+			}
+			if ( ! isset( $merged[ $id ] ) ) {
+				$merged[ $id ] = $node;
+				continue;
+			}
+			$types                   = array_values( array_unique( array_merge( (array) $merged[ $id ]['@type'], (array) ( isset( $node['@type'] ) ? $node['@type'] : array() ) ) ) );
+			$merged[ $id ]           = array_merge( $node, $merged[ $id ] );
+			$merged[ $id ]['@type'] = $types;
+		}
+		$nodes = array_values( $merged );
 		$rules = self::rules();
 		$count = array();
 		foreach ( $nodes as $node ) {
