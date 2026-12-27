@@ -219,7 +219,7 @@ class Sox_SEO_Schema {
 			$org['image'] = $org['logo']['url'];
 		}
 		// One line per rule, in schema.org form: "Mo-Fr 09:00-18:00".
-		$hours = array_values( array_filter( array_map( 'trim', preg_split( '/\R/', (string) $o['local_hours'] ) ) ) );
+		$hours = array_values( array_filter( array_map( 'trim', preg_split( '/\R/u', (string) $o['local_hours'] ) ) ) );
 		if ( $hours ) {
 			$org['openingHours'] = $hours;
 		}

@@ -107,7 +107,7 @@ class Sox_SEO_Visibility {
 	 * @return string[] Shopper questions, at most MAX_PROMPTS.
 	 */
 	public static function prompts() {
-		$lines = array_values( array_unique( array_filter( array_map( 'trim', preg_split( '/\R/', (string) self::setting( 'prompts' ) ) ) ) ) );
+		$lines = array_values( array_unique( array_filter( array_map( 'trim', preg_split( '/\R/u', (string) self::setting( 'prompts' ) ) ) ) ) );
 		return array_slice( $lines, 0, self::MAX_PROMPTS );
 	}
 
@@ -118,7 +118,7 @@ class Sox_SEO_Visibility {
 	 */
 	public static function brands() {
 		$names = array( (string) Sox_SEO_Options::get( 'org_name' ), html_entity_decode( get_bloginfo( 'name' ), ENT_QUOTES, 'UTF-8' ), Sox_SEO_Web::host( home_url() ) );
-		$names = array_merge( $names, preg_split( '/\R/', (string) self::setting( 'aliases' ) ) );
+		$names = array_merge( $names, preg_split( '/\R/u', (string) self::setting( 'aliases' ) ) );
 		$names = array_filter( array_map( 'trim', $names ), static function ( $name ) {
 			return mb_strlen( $name ) >= 3;
 		} );
