@@ -67,7 +67,10 @@ class Sox_SEO_Links {
 		);
 		// Pages nothing links to yet go first: they gain the most from a link.
 		$orphans = array_diff( Sox_SEO_Link_Audit::orphans( 15 ), array( $post->ID ) );
-		$ids     = array_slice( array_unique( array_merge( $orphans, $ids, $recent ) ), 0, 60 );
+		// Pages in the same topic cluster come before everything else: links
+		// between them are what makes the cluster a topic to search engines.
+		$cluster = Sox_SEO_Network::cluster_of( $post->ID );
+		$ids     = array_slice( array_unique( array_merge( $cluster, $orphans, $ids, $recent ) ), 0, 60 );
 
 		// Elementor pages keep their links outside post_content.
 		$existing  = $post->post_content;
@@ -98,6 +101,7 @@ class Sox_SEO_Links {
 				'url'     => $url,
 				'keyword' => trim( (string) strtok( Sox_SEO_Meta::get_post( $id, 'focus_keyword' ), ',' ) ),
 				'orphan'  => in_array( (int) $id, $orphans, true ),
+				'cluster' => in_array( (int) $id, $cluster, true ),
 			);
 		}
 		return $out;
@@ -125,16 +129,7 @@ class Sox_SEO_Links {
 	 * @return int|WP_Error Number of links inserted.
 	 */
 	public static function apply( $post_id, array $links ) {
-		$post = get_post( $post_id );
-		if ( ! $post ) {
-			return new WP_Error( 'sox_seo_not_found', __( 'Post not found.', 'sox-seo' ) );
-		}
-		if ( ! self::can_edit_content( $post_id ) ) {
-			return self::apply_elementor( $post_id, $links );
-		}
-
-		$content  = $post->post_content;
-		$inserted = 0;
+		$pairs = array();
 		foreach ( $links as $link ) {
 			$target = isset( $link['target_id'] ) ? (int) $link['target_id'] : 0;
 			$anchor = isset( $link['anchor_text'] ) ? trim( (string) $link['anchor_text'] ) : '';
@@ -142,7 +137,32 @@ class Sox_SEO_Links {
 			if ( ! $url || '' === $anchor || 'publish' !== get_post_status( $target ) ) {
 				continue;
 			}
-			$updated = self::link_first_occurrence( $content, $anchor, $url );
+			$pairs[] = array( $anchor, $url );
+		}
+		return self::insert( $post_id, $pairs );
+	}
+
+	/**
+	 * Link phrases to addresses, on this site or another, in a post's own
+	 * content or, for Elementor pages, in its Text Editor widgets.
+	 *
+	 * @param int   $post_id Post ID.
+	 * @param array $pairs   List of [anchor text, URL].
+	 * @return int|WP_Error Number of links inserted.
+	 */
+	public static function insert( $post_id, array $pairs ) {
+		$post = get_post( $post_id );
+		if ( ! $post ) {
+			return new WP_Error( 'sox_seo_not_found', __( 'Post not found.', 'sox-seo' ) );
+		}
+		if ( ! self::can_edit_content( $post_id ) ) {
+			return self::insert_elementor( $post_id, $pairs );
+		}
+
+		$content  = $post->post_content;
+		$inserted = 0;
+		foreach ( $pairs as $pair ) {
+			$updated = self::link_first_occurrence( $content, $pair[0], $pair[1] );
 			if ( null !== $updated ) {
 				$content = $updated;
 				$inserted++;
@@ -165,19 +185,15 @@ class Sox_SEO_Links {
 	}
 
 	/**
-	 * Insert links into an Elementor page by editing the text of its Text
-	 * Editor widgets. The previous layout data is kept in post meta so the
-	 * change can be undone.
-	 *
 	 * @param int   $post_id Post ID.
-	 * @param array $links   List of {target_id, anchor_text}.
-	 * @return int|WP_Error Number of links inserted.
+	 * @param array $pairs   List of [anchor text, URL].
+	 * @return int|WP_Error
 	 */
-	private static function apply_elementor( $post_id, array $links ) {
+	private static function insert_elementor( $post_id, array $pairs ) {
 		// Elementor filters its layout data on save for anyone who may not
 		// post unfiltered HTML, removing <style>, <svg> and similar from every
 		// widget on the page. Saving as such a user would damage the design.
-		if ( ! current_user_can( 'unfiltered_html' ) ) {
+		if ( ! current_user_can( 'unfiltered_html' ) && ! wp_doing_cron() ) {
 			return new WP_Error( 'sox_seo_builder', __( 'Only an administrator or editor can add links to an Elementor page from here. Add them in the Elementor editor instead.', 'sox-seo' ) );
 		}
 		$raw  = get_post_meta( $post_id, '_elementor_data', true );
@@ -187,27 +203,32 @@ class Sox_SEO_Links {
 		}
 
 		$inserted = 0;
-		foreach ( $links as $link ) {
-			$target = isset( $link['target_id'] ) ? (int) $link['target_id'] : 0;
-			$anchor = isset( $link['anchor_text'] ) ? trim( (string) $link['anchor_text'] ) : '';
-			$url    = $target ? get_permalink( $target ) : '';
-			if ( ! $url || '' === $anchor || 'publish' !== get_post_status( $target ) ) {
-				continue;
-			}
-			if ( self::link_in_elementor( $data, $anchor, $url ) ) {
+		foreach ( $pairs as $pair ) {
+			if ( self::link_in_elementor( $data, $pair[0], $pair[1] ) ) {
 				$inserted++;
 			}
 		}
 
 		if ( $inserted ) {
-			update_post_meta( $post_id, '_sox_seo_elementor_backup', wp_slash( $raw ) );
-			update_post_meta( $post_id, '_elementor_data', wp_slash( wp_json_encode( $data ) ) );
-			// Make Elementor rebuild its cached copy of the page.
-			delete_post_meta( $post_id, '_elementor_element_cache' );
-			delete_post_meta( $post_id, '_elementor_css' );
-			clean_post_cache( $post_id );
+			self::save_elementor( $post_id, $raw, $data );
 		}
 		return $inserted;
+	}
+
+	/**
+	 * Save edited Elementor data, keeping the previous copy.
+	 *
+	 * @param int    $post_id Post ID.
+	 * @param string $raw     Previous data.
+	 * @param array  $data    New data.
+	 */
+	public static function save_elementor( $post_id, $raw, array $data ) {
+		update_post_meta( $post_id, '_sox_seo_elementor_backup', wp_slash( $raw ) );
+		update_post_meta( $post_id, '_elementor_data', wp_slash( wp_json_encode( $data ) ) );
+		// Make Elementor rebuild its cached copy of the page.
+		delete_post_meta( $post_id, '_elementor_element_cache' );
+		delete_post_meta( $post_id, '_elementor_css' );
+		clean_post_cache( $post_id );
 	}
 
 	/**

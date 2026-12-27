@@ -784,6 +784,19 @@ class Sox_SEO_Admin {
 				</div>
 				<?php endif; ?>
 
+				<div class="sox-seo-card" data-task="semantic">
+					<h2><?php esc_html_e( 'AI search check', 'sox-seo' ); ?></h2>
+					<p><?php esc_html_e( 'Claude lists the questions shoppers ask about each page, checks which the page answers, finds passages AI answers could not quote and the facts the page states. Nothing on the page changes; open AI Search to see and apply the results. Facts and topics are added to the structured data.', 'sox-seo' ); ?></p>
+					<p class="sox-seo-count">
+						<?php
+						/* translators: %s: number of pages */
+						printf( esc_html__( '%s pages not checked yet.', 'sox-seo' ), '<strong>' . esc_html( number_format_i18n( Sox_SEO_Tasks::remaining( 'semantic' ) ) ) . '</strong>' );
+						?>
+					</p>
+					<?php self::bulk_buttons( 'semantic' ); ?>
+					<ol class="sox-seo-log"></ol>
+				</div>
+
 				<div class="sox-seo-card" data-task="alt">
 					<h2><?php esc_html_e( 'Image alt text', 'sox-seo' ); ?></h2>
 					<p><?php esc_html_e( 'Claude looks at each image and describes it for screen readers and Google Images.', 'sox-seo' ); ?></p>

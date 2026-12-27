@@ -52,6 +52,15 @@ It covers the feature set people install Rank Math, Yoast SEO, All in One SEO an
 | **Weekly report** | E-mail summary of what Claude wrote, what is still missing, new 404s, broken links and search clicks. |
 | **Redirects & 404s** | Redirect manager (301/302/307) with hit counts, and a 404 log with one-click "redirect this". Bot probes are not logged: only addresses someone followed a link to, or a search engine asked for. |
 | **Automatic redirects** | A deleted product sends visitors to its category, a deleted page to its parent, and a renamed page or category to its new address. Restoring a page removes its redirect. |
+| **AI Search: page check** | For each page, Claude lists the questions an AI search splits its topic into (query fan-out) and which the page answers, finds passages an AI answer could not quote on their own and rewrites them (one click to apply), writes short answers from your facts to add under their question (also marked up as FAQ), and lists facts only you can add. In bulk at half price. |
+| **Semantic triples & entities** | The facts a page states, as subject - property - value, go into the product markup as named properties; the topics it is about, when Wikipedia has an article (checked, not guessed), go into the page markup as `about` and `mentions`. |
+| **AI answers tracker** | Shopper questions that do not name you are put to Claude with web search, the way an AI assistant answers them, on demand or weekly: does the answer name you (non-branded mentions), cite your site, and who is recommended instead. |
+| **Citation seed sites** | The sites those answers cite and read, ranked; each page is checked for whether it names and links to you, with an email drafted to ask for a mention or a link. |
+| **Roundups (third-party listicles)** | Finds "best places to buy" lists, directories and comparison pages for what you sell, checks whether they list you, and drafts a request to be added. |
+| **Entity & schema** | Organization markup gains a description, topics (`knowsAbout`), area served and customer-service contact; your brand is linked to its official pages. Your profiles are checked to name you and link back, and usual ones you are missing are listed. A structured-data check loads one page of each kind and reports missing and duplicated markup from every plugin and the theme. |
+| **Topic map (semantic content network)** | Claude groups your pages into topic clusters with a pillar page each and lists the pages each topic lacks. Pages that do not link to their pillar get links added in the background; link suggestions favour pages of the same cluster. |
+| **Outbound links** | Which sites your pages link to and how (nofollow, sponsored), insecure and affiliate-looking links, long pages that cite nothing, and, with web search, trustworthy sources a page could cite, linked in one click. |
+| **Press releases** | Written from your news without invented quotes or figures, saved as a draft post in News with NewsArticle markup, plus plain text to send and a list of outlets found with web search. |
 
 ## Works with your existing SEO plugin
 
@@ -111,6 +120,7 @@ What keeps the bill down:
 - **Batch mode** for bulk work, at half price.
 - **Less text where less is needed.** Titles and descriptions are written from the first 12,000 characters of a page; audits and full descriptions get the whole page.
 - **No paying twice.** An empty answer counts as a failure, so it is not picked again, and each Search Console lookup is shared by every page in a run.
+- **Web searches only when asked.** The AI Search tools that search the web (AI answers, roundups, sources, outlets) cost about $0.01 per search on top of tokens. Each job caps its searches (3 per shopper question, up to 6 for a roundup search), runs on Sonnet 5.5 by default, and runs only when started or, for AI answers, weekly if switched on.
 
 If Claude declines a request, the plugin opts into Anthropic's server-side fallback so the request is retried on another model instead of failing.
 

@@ -3,7 +3,7 @@
  * Plugin Name:       Sox SEO
  * Plugin URI:        https://github.com/soxboy93/sox-seo
  * Description:       AI-powered SEO for WordPress and WooCommerce. Uses Claude (Anthropic API) to write titles, meta descriptions, image alt text and internal links, and ships the technical SEO layer: meta tags, Open Graph, schema, sitemap tuning, redirects and 404 monitoring. Works standalone or as an AI layer on top of Rank Math, Yoast SEO or SEOPress.
- * Version:           1.5.0
+ * Version:           1.6.0
  * Requires at least: 6.4
  * Requires PHP:      7.4
  * Author:            Sox
@@ -16,7 +16,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'SOX_SEO_VERSION', '1.5.0' );
+define( 'SOX_SEO_VERSION', '1.6.0' );
 define( 'SOX_SEO_FILE', __FILE__ );
 define( 'SOX_SEO_DIR', plugin_dir_path( __FILE__ ) );
 define( 'SOX_SEO_URL', plugin_dir_url( __FILE__ ) );
@@ -54,6 +54,12 @@ require_once SOX_SEO_DIR . 'includes/class-sox-seo-index.php';
 require_once SOX_SEO_DIR . 'includes/class-sox-seo-rank.php';
 require_once SOX_SEO_DIR . 'includes/class-sox-seo-video.php';
 require_once SOX_SEO_DIR . 'includes/class-sox-seo-elementor.php';
+require_once SOX_SEO_DIR . 'includes/class-sox-seo-web.php';
+require_once SOX_SEO_DIR . 'includes/class-sox-seo-semantic.php';
+require_once SOX_SEO_DIR . 'includes/class-sox-seo-network.php';
+require_once SOX_SEO_DIR . 'includes/class-sox-seo-entity.php';
+require_once SOX_SEO_DIR . 'includes/class-sox-seo-visibility.php';
+require_once SOX_SEO_DIR . 'includes/class-sox-seo-geo.php';
 
 register_activation_hook( __FILE__, array( 'Sox_SEO_Redirects', 'install' ) );
 register_activation_hook( __FILE__, array( 'Sox_SEO_Automation', 'activate' ) );
@@ -67,7 +73,7 @@ function sox_seo_clear_report_schedule() {
 	wp_clear_scheduled_hook( 'sox_seo_weekly_report' );
 	wp_clear_scheduled_hook( 'sox_seo_gsc_snapshot' );
 	wp_clear_scheduled_hook( 'sox_seo_link_audit_cron' );
-	foreach ( array( 'sox_seo_queue_run', 'sox_seo_batch_poll', 'sox_seo_index_scan', 'sox_seo_index_step', 'sox_seo_rank_update', 'sox_seo_video_fetch', 'sox_seo_daily' ) as $hook ) {
+	foreach ( array( 'sox_seo_queue_run', 'sox_seo_batch_poll', 'sox_seo_index_scan', 'sox_seo_index_step', 'sox_seo_rank_update', 'sox_seo_video_fetch', 'sox_seo_daily', 'sox_seo_geo_weekly', 'sox_seo_geo_step' ) as $hook ) {
 		wp_clear_scheduled_hook( $hook );
 	}
 }
@@ -86,6 +92,9 @@ function sox_seo_boot() {
 	Sox_SEO_Rank::init();
 	Sox_SEO_Video::init();
 	Sox_SEO_Elementor::init();
+	Sox_SEO_Semantic::init();
+	Sox_SEO_Entity::init();
+	Sox_SEO_Visibility::init();
 	Sox_SEO_Images::init();
 	Sox_SEO_Links::init();
 	Sox_SEO_Redirects::init();

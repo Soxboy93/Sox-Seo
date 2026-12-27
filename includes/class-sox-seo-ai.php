@@ -36,7 +36,7 @@ class Sox_SEO_AI {
 	 * @param string $page_language Language of the page being worked on, if known.
 	 * @return string
 	 */
-	private static function system( $page_language = '' ) {
+	public static function system( $page_language = '' ) {
 		$site     = get_bloginfo( 'name' );
 		$language = trim( (string) Sox_SEO_Options::get( 'language' ) );
 		// On a multilingual site each page has its own language.
@@ -194,7 +194,7 @@ class Sox_SEO_AI {
 	 * @param int     $limit Characters of page copy to include.
 	 * @return string
 	 */
-	private static function post_context( $post, $limit = self::CONTENT_LIMIT ) {
+	public static function post_context( $post, $limit = self::CONTENT_LIMIT ) {
 		$content = self::plain_content( $post );
 		$cut     = false;
 		if ( mb_strlen( $content ) > $limit ) {
@@ -548,7 +548,7 @@ class Sox_SEO_AI {
 
 		$list = array();
 		foreach ( $candidates as $id => $candidate ) {
-			$list[] = $id . ' | ' . $candidate['title'] . ( $candidate['keyword'] ? ' | keyword: ' . $candidate['keyword'] : '' ) . ( ! empty( $candidate['orphan'] ) ? ' | no page links here yet' : '' );
+			$list[] = $id . ' | ' . $candidate['title'] . ( $candidate['keyword'] ? ' | keyword: ' . $candidate['keyword'] : '' ) . ( ! empty( $candidate['orphan'] ) ? ' | no page links here yet' : '' ) . ( ! empty( $candidate['cluster'] ) ? ' | same topic cluster: link here if the text allows' : '' );
 		}
 
 		$ask  = "Pick up to 5 places in the page text below where a link to another page on this site would genuinely help the reader. Internal links spread ranking strength and help search engines understand the site, but only when the linked page is truly relevant to the words being linked.\n\n";

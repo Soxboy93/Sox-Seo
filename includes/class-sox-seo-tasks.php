@@ -17,7 +17,7 @@ class Sox_SEO_Tasks {
 	 * @return string[] Task names.
 	 */
 	public static function names() {
-		return array( 'meta', 'alt', 'product_copy', 'refine', 'lang_meta', 'term_copy', 'category_page' );
+		return array( 'meta', 'alt', 'product_copy', 'refine', 'lang_meta', 'term_copy', 'category_page', 'semantic', 'cluster_links' );
 	}
 
 	/**
@@ -54,6 +54,10 @@ class Sox_SEO_Tasks {
 				return Sox_SEO_Automation::terms_without_copy( $limit, $exclude );
 			case 'category_page':
 				return Sox_SEO_Automation::terms_without_page_text( $limit, $exclude );
+			case 'semantic':
+				return array_map( 'intval', Sox_SEO_Semantic::unchecked_query( $limit, $exclude, $types )->posts );
+			case 'cluster_links':
+				return Sox_SEO_Network::needing_links( $limit, $exclude );
 			default:
 				return Sox_SEO_Automation::missing_meta( $limit, $exclude, $types );
 		}
@@ -74,6 +78,10 @@ class Sox_SEO_Tasks {
 				return count( Sox_SEO_Automation::terms_without_copy( 1000 ) );
 			case 'category_page':
 				return count( Sox_SEO_Automation::terms_without_page_text( 1000 ) );
+			case 'semantic':
+				return (int) Sox_SEO_Semantic::unchecked_query( 1, array(), self::types( $args ) )->found_posts;
+			case 'cluster_links':
+				return count( Sox_SEO_Network::needing_links( 1000 ) );
 			default:
 				return Sox_SEO_Automation::remaining( $task, isset( $args['post_type'] ) ? $args['post_type'] : '' );
 		}
@@ -144,6 +152,16 @@ class Sox_SEO_Tasks {
 					Sox_SEO_AI::apply_category_page( $id, $result );
 					$output = $result['heading'];
 				}
+				break;
+
+			case 'semantic':
+				$result = Sox_SEO_Semantic::audit( $id );
+				$output = is_array( $result ) ? sprintf( /* translators: %d: percent */ __( 'Answers %d%% of shopper questions', 'sox-seo' ), $result['score'] ) : '';
+				break;
+
+			case 'cluster_links':
+				$result = Sox_SEO_Network::link_page( $id );
+				$output = is_int( $result ) ? sprintf( /* translators: %d: number of links */ _n( '%d link added', '%d links added', $result, 'sox-seo' ), $result ) : '';
 				break;
 
 			default:

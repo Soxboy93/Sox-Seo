@@ -291,6 +291,9 @@ class Sox_SEO_Anthropic {
 				break;
 			}
 		}
+		// Web searches are billed at $10 per 1,000 on top of tokens.
+		$searches = isset( $usage['server_tool_use']['web_search_requests'] ) ? (int) $usage['server_tool_use']['web_search_requests'] : 0;
+		$cost    += $searches * 10000;
 
 		// One counter per row, added to in a single statement: several
 		// bulk workers can finish at the same moment without losing counts.
@@ -301,6 +304,7 @@ class Sox_SEO_Anthropic {
 			'k' => $read,
 			'c' => $cost,
 			'b' => $batch ? 1 : 0,
+			's' => $searches,
 		);
 		foreach ( $add as $suffix => $amount ) {
 			if ( ! $amount && 'r' !== $suffix ) {
@@ -355,6 +359,7 @@ class Sox_SEO_Anthropic {
 				'cached'   => $base['cached'] + (int) get_option( $prefix . 'k', 0 ),
 				'cost'     => $base['cost'] + (int) get_option( $prefix . 'c', 0 ) / 1000000,
 				'batched'  => $base['batched'] + (int) get_option( $prefix . 'b', 0 ),
+				'searches' => (int) get_option( $prefix . 's', 0 ),
 			);
 		}
 		krsort( $out );

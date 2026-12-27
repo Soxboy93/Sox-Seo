@@ -1010,3 +1010,43 @@
 	border-radius: 8px;
 	background: var(--sx-soft);
 }
+
+/* ---- AI Search ------------------------------------------------------------ */
+
+.sox-seo-geo .sox-seo-chip {
+	background: #eef2f7;
+	color: #1f2937;
+	margin: 0 4px 4px 0;
+}
+
+.sox-seo-geo .sox-seo-chip a {
+	color: inherit;
+	text-decoration: none;
+}
+
+.sox-seo-chip.sox-seo-chip-good {
+	background: var(--sx-good-soft);
+	color: #14532d;
+}
+
+.sox-seo-chip.sox-seo-chip-bad {
+	background: var(--sx-bad-soft);
+	color: #7f1d1d;
+}
+
+.sox-seo-chip-warn {
+	background: #fef3c7;
+	color: #78350f;
+}
+
+.sox-seo-geo h3 {
+	margin-top: 28px;
+}
+
+.sox-seo-geo details summary {
+	cursor: pointer;
+}
+
+.sox-seo-geo textarea[readonly] {
+	background: #f8fafc;
+}

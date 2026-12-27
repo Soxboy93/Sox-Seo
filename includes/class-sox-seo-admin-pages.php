@@ -24,6 +24,7 @@ class Sox_SEO_Admin_Pages {
 		add_submenu_page( 'sox-seo', __( 'Search Performance', 'sox-seo' ), __( 'Search Performance', 'sox-seo' ), 'manage_options', 'sox-seo-search', array( __CLASS__, 'page_search' ) );
 		add_submenu_page( 'sox-seo', __( 'Index Status', 'sox-seo' ), __( 'Index Status', 'sox-seo' ), 'manage_options', 'sox-seo-index', array( 'Sox_SEO_Index', 'page' ) );
 		add_submenu_page( 'sox-seo', __( 'Rank Tracker', 'sox-seo' ), __( 'Rank Tracker', 'sox-seo' ), 'manage_options', 'sox-seo-rank', array( 'Sox_SEO_Rank', 'page' ) );
+		add_submenu_page( 'sox-seo', __( 'AI Search', 'sox-seo' ), __( 'AI Search', 'sox-seo' ), 'manage_options', 'sox-seo-ai-search', array( 'Sox_SEO_Geo', 'page' ) );
 		add_submenu_page( 'sox-seo', __( 'Link Audit', 'sox-seo' ), __( 'Link Audit', 'sox-seo' ), 'manage_options', 'sox-seo-links', array( __CLASS__, 'page_links' ) );
 		if ( class_exists( 'WooCommerce' ) ) {
 			add_submenu_page( 'sox-seo', __( 'Product Feed Check', 'sox-seo' ), __( 'Product Feed Check', 'sox-seo' ), 'manage_options', 'sox-seo-products', array( __CLASS__, 'page_products' ) );
